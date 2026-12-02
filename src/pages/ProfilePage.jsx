@@ -153,7 +153,7 @@ export default function ProfilePage() {
               className="mt-3 w-full min-h-[48px] px-5 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 transition-all cursor-pointer"
             >
               <Plus className="w-5 h-5" />
-              <span>+ Buat Cerita Sendiri</span>
+              <span>Buat Cerita Sendiri</span>
             </button>
 
             {/* Panel Kontainer Teal Terang (#1FAFAA) Berisi Menu dengan Garis Pemisah Tipis */}

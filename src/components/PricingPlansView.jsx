@@ -208,7 +208,7 @@ export default function PricingPlansView({
         })}
       </div>
 
-      {/* Catatan Aktivasi Supabase */}
+      {/* Catatan Aktivasi Paket */}
       <div className="bg-[#E0F2FE] border-2 border-[#93C5FD] rounded-2xl p-4 text-center text-xs sm:text-sm text-[#1E293B]">
         {isDemoMode ? (
           <span>
@@ -216,7 +216,7 @@ export default function PricingPlansView({
           </span>
         ) : (
           <span>
-            Status paket dibaca langsung dari kolom <code className="text-[#FF4817] font-bold">plan_tier</code> profil Anda di Supabase. Admin sekolah atau tim Bukuna dapat mengaktifkan paket Premium Anda secara instan melalui Dashboard Admin.
+            Ingin mengaktifkan paket Premium untuk keluarga atau sekolah? Hubungi tim Bukuna atau admin sekolah Anda untuk proses aktivasi akun.
           </span>
         )}
       </div>

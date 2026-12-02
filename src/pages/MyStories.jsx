@@ -211,7 +211,7 @@ export default function MyStories() {
               className="min-h-[46px] px-5 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 shadow-lg transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>+ Buat Cerita</span>
+              <span>Buat Cerita</span>
             </button>
           </div>
         </div>

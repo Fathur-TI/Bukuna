@@ -277,7 +277,7 @@ export default function CollectionPage() {
               className="min-h-[44px] px-4 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390B] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>+ Buat Cerita</span>
+              <span>Buat Cerita</span>
             </button>
 
             <button
