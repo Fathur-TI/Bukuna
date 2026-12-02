@@ -22,14 +22,14 @@ export default function PageEditor({
   const safePage = page || { id: 'hal-1', gambar: '', teks: '', alt: '' };
 
   return (
-    <div className="bg-[#005E5C]/85 border-2 border-[#1FAFAA]/50 rounded-[30px] p-5 sm:p-7 shadow-2xl flex flex-col gap-5">
+    <div className="bg-white border-2 border-[#DBEAFE] rounded-[30px] p-5 sm:p-7 shadow-xl flex flex-col gap-5 text-[#1E293B]">
       {/* Header Indikator "Halaman X dari Y" & Navigasi Cepat Antar Halaman */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/15">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
         <div>
-          <span className="sub-chip inline-block px-4 py-1.5 rounded-full bg-[#E07030] text-white shadow-sm">
+          <span className="sub-chip inline-block px-4 py-1.5 rounded-full bg-[#FF4817] text-white shadow-sm">
             Halaman {pageIndex + 1} dari {totalPages}
           </span>
-          <p className="sub-section text-white/85 mt-1.5">
+          <p className="sub-section text-[#475569] mt-1.5">
             Unggah satu gambar dan tulis isi cerita untuk halaman ini.
           </p>
         </div>
@@ -41,8 +41,8 @@ export default function PageEditor({
             disabled={pageIndex === 0}
             className={`min-h-[40px] px-3.5 py-1.5 rounded-full font-bold text-xs sm:text-sm inline-flex items-center gap-1 transition-colors ${
               pageIndex === 0
-                ? 'opacity-40 cursor-not-allowed bg-white/10 text-white'
-                : 'bg-[#062D2C] hover:bg-[#1FAFAA] text-white hover:text-[#052625] cursor-pointer'
+                ? 'opacity-40 cursor-not-allowed bg-slate-100 text-slate-400'
+                : 'bg-[#E0F2FE] hover:bg-[#1574FF] text-[#1574FF] hover:text-white cursor-pointer'
             }`}
           >
             <ChevronLeft className="w-4 h-4" />
@@ -53,7 +53,7 @@ export default function PageEditor({
             <button
               type="button"
               onClick={() => onSelectPage(pageIndex + 1)}
-              className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-[#062D2C] hover:bg-[#1FAFAA] text-white hover:text-[#052625] font-bold text-xs sm:text-sm inline-flex items-center gap-1 transition-colors cursor-pointer"
+              className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#1574FF] text-[#1574FF] hover:text-white font-bold text-xs sm:text-sm inline-flex items-center gap-1 transition-colors cursor-pointer"
             >
               <span>Hal. Berikutnya</span>
               <ChevronRight className="w-4 h-4" />
@@ -63,7 +63,7 @@ export default function PageEditor({
               <button
                 type="button"
                 onClick={onAddPage}
-                className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-[#1FAFAA] hover:bg-[#159A95] text-[#052625] font-extrabold text-xs sm:text-sm inline-flex items-center gap-1 transition-colors cursor-pointer"
+                className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-[#00D614] hover:bg-[#00BA12] text-white font-extrabold text-xs sm:text-sm inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Tambah Hal. {totalPages + 1}</span>
@@ -89,15 +89,15 @@ export default function PageEditor({
       />
 
       {/* 2. Kotak Teks Cerita Halaman (WYSIWYG — ukuran font & tampilan Andika sama dengan pembaca) */}
-      <div className="bg-[#1FAFAA] rounded-[28px] p-4 sm:p-6 border-4 border-[#FFE9B0]/60 shadow-xl">
+      <div className="bg-[#E0F2FE] rounded-[28px] p-4 sm:p-6 border-2 border-[#93C5FD] shadow-md">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <label
             htmlFor={`page-story-text-${pageIndex}`}
-            className="sub-form-label text-[#052625]"
+            className="sub-form-label text-[#1574FF]"
           >
             Teks Cerita Halaman {pageIndex + 1} (Tampilan Pembaca)
           </label>
-          <span className="sub-help px-3 py-1 rounded-full bg-[#007A78] text-[#FFE9B0]">
+          <span className="sub-help px-3 py-1 rounded-full bg-[#1574FF] text-white font-bold">
             {(safePage.teks || '').length} karakter
           </span>
         </div>
@@ -109,7 +109,7 @@ export default function PageEditor({
           value={safePage.teks || ''}
           onChange={(e) => onUpdatePageField(pageIndex, 'teks', e.target.value)}
           placeholder={`Tulis isi cerita untuk Halaman ${pageIndex + 1} di sini... Gunakan kalimat yang hangat dan mudah dipahami anak-anak.`}
-          className="font-story w-full rounded-[22px] bg-[#FFE9B0] text-[#042423] font-bold text-base sm:text-xl lg:text-2xl leading-[1.68] p-4 sm:p-5 border-4 border-transparent focus:border-[#E07030] shadow-inner transition-colors"
+          className="font-story w-full rounded-[22px] bg-[#FFFDF5] text-[#0F172A] font-bold text-base sm:text-xl lg:text-2xl leading-[1.68] p-4 sm:p-5 border-2 border-[#DBEAFE] focus:border-[#1574FF] focus:outline-none shadow-inner transition-colors"
         />
       </div>
 
@@ -118,7 +118,7 @@ export default function PageEditor({
         <button
           type="button"
           onClick={onPrevStep}
-          className="min-h-[48px] px-5 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-heading font-bold text-sm sm:text-base inline-flex items-center gap-2 transition-colors cursor-pointer"
+          className="min-h-[48px] px-5 py-2.5 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] font-heading font-bold text-sm sm:text-base inline-flex items-center gap-2 transition-colors cursor-pointer"
         >
           <ChevronLeft className="w-5 h-5" />
           <span>Kembali ke Info Cerita</span>
@@ -127,7 +127,7 @@ export default function PageEditor({
         <button
           type="button"
           onClick={onNextStep}
-          className="min-h-[50px] px-7 py-3 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-base sm:text-lg shadow-lg inline-flex items-center gap-2 transition-all cursor-pointer"
+          className="min-h-[50px] px-7 py-3 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-base sm:text-lg shadow-lg inline-flex items-center gap-2 transition-all cursor-pointer"
         >
           <span>Pratinjau & Simpan</span>
           <ChevronRight className="w-5 h-5" />

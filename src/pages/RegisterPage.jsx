@@ -80,13 +80,13 @@ export default function RegisterPage() {
 
   return (
     <main className="bukuna-doodle-bg min-h-screen w-full flex flex-col items-center justify-center px-4 sm:px-6 py-8">
-      <div className="w-full max-w-md bg-[#005E5C]/85 backdrop-blur-md border-2 border-[#1FAFAA]/50 rounded-[32px] px-5 sm:px-8 py-6 sm:py-8 shadow-2xl">
+      <div className="w-full max-w-md bg-white border-2 border-[#DBEAFE] rounded-[32px] px-5 sm:px-8 py-6 sm:py-8 shadow-xl">
         {/* Tombol Kembali */}
         <div className="flex items-center justify-between mb-2">
           <button
             type="button"
             onClick={() => navigate('/auth')}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-sm font-bold text-white transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-sm font-bold text-[#1574FF] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Kembali</span>
@@ -96,19 +96,19 @@ export default function RegisterPage() {
         {/* Logo resmi Bukuna di tengah atas */}
         <div className="flex flex-col items-center text-center">
           <Logo size="md" className="mb-4" />
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#FFE9B0]">
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#1574FF]">
             Daftar Akun Baru
           </h1>
-          <p className="sub-section mt-1 text-white/85">
+          <p className="sub-section mt-1 text-[#475569]">
             Buat akun untuk menyimpan koleksi dan cerita favorit pilihanmu
           </p>
         </div>
 
         {/* Pemberitahuan: Akun ditujukan untuk guru dan orang tua, bukan anak */}
-        <div className="mt-4 rounded-2xl bg-[#062D2C]/85 border border-[#1FAFAA]/60 p-3.5 flex items-start gap-2.5 text-left">
-          <ShieldCheck className="w-5 h-5 text-[#FFE9B0] shrink-0 mt-0.5" />
-          <p className="sub-help text-white/95">
-            Akun ditujukan untuk <strong className="text-[#FFE9B0]">guru dan orang tua</strong>, bukan anak. Pendamping dewasa mengelola akun untuk membacakan cerita bersama anak.
+        <div className="mt-4 rounded-2xl bg-[#E0F2FE] border border-[#93C5FD] p-3.5 flex items-start gap-2.5 text-left">
+          <ShieldCheck className="w-5 h-5 text-[#1574FF] shrink-0 mt-0.5" />
+          <p className="sub-help text-[#334155]">
+            Akun ditujukan untuk <strong className="text-[#1574FF]">guru dan orang tua</strong>, bukan anak. Pendamping dewasa mengelola akun untuk membacakan cerita bersama anak.
           </p>
         </div>
 
@@ -116,27 +116,27 @@ export default function RegisterPage() {
         {error && (
           <div
             role="alert"
-            className="sub-help mt-4 p-3.5 rounded-2xl bg-red-500/20 border-2 border-red-300 text-white flex items-start gap-2.5 text-left"
+            className="sub-help mt-4 p-3.5 rounded-2xl bg-[#FEE2E2] border-2 border-[#FCA5A5] text-[#B91C1C] flex items-start gap-2.5 text-left"
           >
-            <AlertCircle className="w-5 h-5 text-[#FFE9B0] shrink-0 mt-0.5" />
+            <AlertCircle className="w-5 h-5 text-[#DC2626] shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
         {/* Pesan Konfirmasi Email Jika Email Confirmation Aktif di Supabase */}
         {confirmationMessage ? (
-          <div className="mt-5 p-5 rounded-3xl bg-[#062D2C]/90 border-2 border-[#FFE9B0] text-center space-y-4">
-            <CheckCircle2 className="w-12 h-12 text-[#1FAFAA] mx-auto" />
-            <h2 className="font-heading font-extrabold text-xl text-[#FFE9B0]">
+          <div className="mt-5 p-5 rounded-3xl bg-[#F0FDF4] border-2 border-[#86EFAC] text-center space-y-4">
+            <CheckCircle2 className="w-12 h-12 text-[#00D614] mx-auto" />
+            <h2 className="font-heading font-extrabold text-xl text-[#1574FF]">
               Cek Email Konfirmasi Anda
             </h2>
-            <p className="sub-section text-white/95">
+            <p className="sub-section text-[#334155]">
               {confirmationMessage}
             </p>
             <button
               type="button"
               onClick={() => navigate('/masuk')}
-              className="w-full min-h-[50px] py-3 px-6 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-base shadow-lg cursor-pointer"
+              className="w-full min-h-[50px] py-3 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-base shadow-lg cursor-pointer"
             >
               Ke Halaman Masuk
             </button>
@@ -187,7 +187,7 @@ export default function RegisterPage() {
             {/* Kotak Centang Persetujuan Kebijakan BUKUNA */}
             <label
               htmlFor="reg-policy-checkbox"
-              className="mt-1 flex items-start gap-3 p-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 cursor-pointer select-none text-left transition-colors"
+              className="mt-1 flex items-start gap-3 p-3 rounded-2xl bg-[#F8FAFC] hover:bg-[#E0F2FE] border border-[#DBEAFE] cursor-pointer select-none text-left transition-colors"
             >
               <input
                 id="reg-policy-checkbox"
@@ -195,27 +195,27 @@ export default function RegisterPage() {
                 type="checkbox"
                 checked={agreedPolicy}
                 onChange={(e) => setAgreedPolicy(e.target.checked)}
-                className="mt-0.5 w-5 h-5 rounded accent-[#E07030] shrink-0 cursor-pointer"
+                className="mt-0.5 w-5 h-5 rounded accent-[#1574FF] shrink-0 cursor-pointer"
               />
-              <span className="sub-help text-white/95">
+              <span className="sub-help text-[#334155]">
                 Saya adalah guru atau orang tua/wali dan{' '}
-                <strong className="text-[#FFE9B0]">Saya menyetujui Kebijakan BUKUNA</strong>.
+                <strong className="text-[#1574FF]">Saya menyetujui Kebijakan BUKUNA</strong>.
               </span>
             </label>
 
             <button
               type="submit"
               disabled={isSubmitting}
-              className="mt-1 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"
+              className="mt-1 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"
             >
               {isSubmitting ? 'MENDAFTARKAN...' : 'DAFTAR'}
             </button>
           </form>
         )}
 
-        <div className="mt-6 text-center text-sm text-white/90">
+        <div className="mt-6 text-center text-sm text-[#475569]">
           Sudah punya akun?{' '}
-          <Link to="/masuk" className="font-extrabold text-[#FFE9B0] hover:underline">
+          <Link to="/masuk" className="font-extrabold text-[#1574FF] hover:underline">
             Masuk di sini
           </Link>
         </div>

@@ -35,12 +35,12 @@ export default function StoryInfoForm({
   };
 
   return (
-    <div className="bg-[#005E5C]/85 border-2 border-[#1FAFAA]/50 rounded-[30px] p-5 sm:p-7 shadow-2xl flex flex-col gap-5">
+    <div className="bg-white border-2 border-[#DBEAFE] rounded-[30px] p-5 sm:p-7 shadow-xl flex flex-col gap-5 text-[#1E293B]">
       <div>
-        <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-[#FFE9B0]">
+        <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-[#1574FF]">
           Langkah 1: Informasi Dasar Cerita
         </h2>
-        <p className="sub-section text-white/90 mt-0.5">
+        <p className="sub-section text-[#475569] mt-0.5">
           Isi judul, tema, rentang usia, sinopsis singkat, dan gambar sampul ceritamu.
         </p>
       </div>
@@ -48,12 +48,12 @@ export default function StoryInfoForm({
       {/* Judul Cerita (Wajib, maks 60 karakter) */}
       <div>
         <div className="flex items-center justify-between mb-1">
-          <span className="sub-help text-[#FFE9B0]">
+          <span className="sub-help text-[#1574FF] font-bold">
             Wajib diisi (Maksimal 60 karakter)
           </span>
           <span
-            className={`sub-help ${
-              titleLength >= 55 ? 'text-[#E07030]' : 'text-white/80'
+            className={`sub-help font-bold ${
+              titleLength >= 55 ? 'text-[#FF4817]' : 'text-[#64748B]'
             }`}
           >
             {titleLength}/60 karakter
@@ -73,7 +73,7 @@ export default function StoryInfoForm({
       {/* Pilihan Kategori & Rentang Usia */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
         <div className="md:col-span-7">
-          <p className="sub-form-label block pl-2 mb-2 text-[#FFE9B0]">
+          <p className="sub-form-label block pl-2 mb-2 text-[#1E293B]">
             Kategori Cerita
           </p>
           <div className="flex flex-wrap gap-2">
@@ -86,8 +86,8 @@ export default function StoryInfoForm({
                   onClick={() => onChangeField('kategori', kat)}
                   className={`sub-chip min-h-[44px] px-4 py-2 rounded-full transition-all cursor-pointer border-2 ${
                     active
-                      ? 'bg-[#E07030] border-[#FFE9B0] text-white shadow-md'
-                      : 'bg-[#062D2C]/80 border-white/20 text-white hover:bg-white/15'
+                      ? 'bg-[#00D614] border-[#00D614] text-white shadow-md'
+                      : 'bg-[#DBEAFE] border-transparent text-[#1E293B] hover:bg-[#BFDBFE]'
                   }`}
                 >
                   {kat}
@@ -98,7 +98,7 @@ export default function StoryInfoForm({
         </div>
 
         <div className="md:col-span-5">
-          <p className="sub-form-label block pl-2 mb-2 text-[#FFE9B0]">
+          <p className="sub-form-label block pl-2 mb-2 text-[#1E293B]">
             Rentang Usia Anak
           </p>
           <div className="flex flex-wrap gap-2">
@@ -111,8 +111,8 @@ export default function StoryInfoForm({
                   onClick={() => onChangeField('usia', usiaOpt)}
                   className={`sub-chip min-h-[44px] px-4 py-2 rounded-full transition-all cursor-pointer border-2 ${
                     active
-                      ? 'bg-[#1FAFAA] border-[#FFE9B0] text-[#052625] shadow-md'
-                      : 'bg-[#062D2C]/80 border-white/20 text-white hover:bg-white/15'
+                      ? 'bg-[#FF4817] border-[#FFF200] text-white shadow-md'
+                      : 'bg-[#DBEAFE] border-transparent text-[#1E293B] hover:bg-[#BFDBFE]'
                   }`}
                 >
                   {usiaOpt}
@@ -127,7 +127,7 @@ export default function StoryInfoForm({
       <div>
         <label
           htmlFor="story-info-sinopsis"
-          className="sub-form-label block pl-2 mb-2 text-[#FFE9B0]"
+          className="sub-form-label block pl-2 mb-2 text-[#1E293B]"
         >
           Sinopsis Singkat Cerita
         </label>
@@ -138,10 +138,10 @@ export default function StoryInfoForm({
           value={storyData.sinopsis || ''}
           onChange={(e) => onChangeField('sinopsis', e.target.value)}
           placeholder="Ceritakan gambaran singkat isi buku dan pesan kebaikan yang bisa dipetik anak-anak..."
-          className="w-full rounded-[22px] bg-white text-[#062D2C] font-semibold text-sm sm:text-base p-4 border-4 border-transparent focus:border-[#E07030] shadow-inner transition-colors"
+          className="w-full rounded-[22px] bg-[#F8FAFC] text-[#1E293B] font-semibold text-sm sm:text-base p-4 border-2 border-slate-200 focus:border-[#1574FF] focus:outline-none shadow-inner transition-colors"
         />
         {errors.sinopsis && (
-          <p className="sub-help mt-1.5 pl-2 text-red-300 flex items-center gap-1">
+          <p className="sub-help mt-1.5 pl-2 text-[#DC2626] flex items-center gap-1">
             <AlertCircle className="w-4 h-4" />
             <span>{errors.sinopsis}</span>
           </p>
@@ -167,7 +167,7 @@ export default function StoryInfoForm({
         <button
           type="button"
           onClick={onNextStep}
-          className="min-h-[50px] px-7 py-3 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-base sm:text-lg shadow-lg inline-flex items-center gap-2 transition-all cursor-pointer"
+          className="min-h-[50px] px-7 py-3 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-base sm:text-lg shadow-lg inline-flex items-center gap-2 transition-all cursor-pointer"
         >
           <span>Lanjut ke Halaman Cerita</span>
           <ChevronRight className="w-5 h-5" />

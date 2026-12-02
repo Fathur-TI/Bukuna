@@ -8,7 +8,9 @@ import {
   generateUuid,
   generateStorySlug,
   normalizeQuizObject,
+  upsertStoryWithSchemaFallback,
 } from './storyStorage';
+import { normalizePlanTier, PLAN_TIERS } from '../utils/planTier';
 
 /**
  * Layanan Dashboard Admin & Katalog Cerita Supabase (/src/services/adminService.js)
@@ -53,9 +55,12 @@ export function normalizeDbStoryToBukuna(row) {
   const usia = migrateAgeLabel(rawUsia);
   const kelompokUsia = extractAgeGroup(usia);
   const cover = String(row.cover_url || row.cover || '/stories/kucing-hutan/cover.webp').trim();
-  const pesanMoral = String(row.moral_value || row.pesanMoral || '').trim();
+  const pesanMoral = String(
+    row.moral_lesson || row.moral_value || row.pesanMoral || ''
+  ).trim();
   const penulis = String(row.author_name || row.penulis || 'Guru & Orang Tua Bukuna').trim();
-  const userId = row.user_id || row.userId || null;
+  const userId = row.created_by || row.user_id || row.userId || null;
+  const createdBy = row.created_by || userId || null;
 
   let rawPages = [];
   if (Array.isArray(row.pages) && row.pages.length > 0) {
@@ -111,6 +116,7 @@ export function normalizeDbStoryToBukuna(row) {
     id,
     slug,
     user_id: userId,
+    created_by: createdBy,
     author_name: penulis,
     penulis,
     judul,
@@ -130,17 +136,27 @@ export function normalizeDbStoryToBukuna(row) {
     synopsis: sinopsis,
     pesanMoral,
     moral_value: pesanMoral,
+    moral_lesson: pesanMoral,
+    is_published:
+      row.is_published !== undefined
+        ? Boolean(row.is_published)
+        : row.status !== 'draf',
+    is_premium: Boolean(row.is_premium),
+    teacher_guide: row.teacher_guide || null,
     pages,
     quiz: normalizedQuiz,
     quizzes: normalizedQuiz,
-    status: row.status || 'terbit',
+    status:
+      row.is_published === false
+        ? 'draf'
+        : row.status || 'terbit',
     content:
       typeof row.content === 'string' && row.content.trim()
         ? row.content
         : pages.map((p) => p.teks).join('\n\n'),
     created_at: row.created_at || new Date().toISOString(),
     dibuat: row.created_at || new Date().toISOString(),
-    sumber: userId ? 'pengguna' : 'katalog',
+    sumber: userId || createdBy ? 'pengguna' : 'katalog',
   };
 }
 
@@ -163,7 +179,7 @@ export function buildDbStoryPayload(input) {
   const author_name = String(
     input.author_name || input.penulis || 'Guru & Orang Tua Bukuna'
   ).trim();
-  const rawUserId = input.user_id || input.userId || null;
+  const rawUserId = input.created_by || input.user_id || input.userId || null;
   const user_id = isValidUuid(rawUserId) ? rawUserId : null;
 
   let pages = [];
@@ -212,17 +228,34 @@ export function buildDbStoryPayload(input) {
     input.quizzes !== undefined && input.quizzes !== null ? input.quizzes : input.quiz,
     title
   );
+  const moral_lesson = String(
+    input.moral_lesson || input.moral_value || input.pesanMoral || ''
+  ).trim();
+  const content =
+    typeof input.content === 'string' && input.content.trim()
+      ? input.content.trim()
+      : pages.map((p) => p.teks).filter(Boolean).join('\n\n');
 
   return {
     id,
     slug,
     user_id,
+    created_by: user_id,
     author_name,
     title,
     synopsis,
     category,
     age_group,
+    age_category: age_group,
     cover_url,
+    content,
+    moral_lesson,
+    is_published:
+      input.is_published !== undefined
+        ? Boolean(input.is_published)
+        : input.status !== 'draf',
+    is_premium: Boolean(input.is_premium),
+    teacher_guide: input.teacher_guide || null,
     pages,
     quizzes,
   };
@@ -393,11 +426,7 @@ export async function upsertCatalogStory(storyInput, isEdit = false) {
       await supabase.from('stories').upsert(seedPayloads, { onConflict: 'id' });
     }
 
-    const { data, error } = await supabase
-      .from('stories')
-      .upsert(payload, { onConflict: 'id' })
-      .select('*')
-      .maybeSingle();
+    const { data, error } = await upsertStoryWithSchemaFallback(payload);
 
     if (error) {
       return {
@@ -633,6 +662,14 @@ export async function fetchAllProfilesForAdmin() {
           id: 'usr-demo-admin',
           full_name: 'Admin Bukuna (Demo)',
           role: 'ADMIN',
+          plan_tier: PLAN_TIERS.PREMIUM_GURU,
+          created_at: new Date().toISOString(),
+        },
+        {
+          id: 'usr-1',
+          full_name: 'Ibu Guru Rina (Demo)',
+          role: 'ORANG TUA',
+          plan_tier: PLAN_TIERS.FREE,
           created_at: new Date().toISOString(),
         },
       ],
@@ -661,7 +698,8 @@ export async function fetchAllProfilesForAdmin() {
           String(p.peran || '').toUpperCase() === 'ADMIN';
         const roleBadge = isAdm
           ? 'ADMIN'
-          : String(p.role || p.peran || 'GURU').toUpperCase();
+          : String(p.role || p.peran || 'ORANG TUA').toUpperCase();
+        const planTier = normalizePlanTier(p.plan_tier);
         const joinedAt = p.created_at || p.dibuat || new Date().toISOString();
 
         return {
@@ -669,6 +707,7 @@ export async function fetchAllProfilesForAdmin() {
           full_name: fullName,
           nama_akun: fullName,
           role: roleBadge,
+          plan_tier: planTier,
           created_at: joinedAt,
         };
       })
@@ -680,6 +719,53 @@ export async function fetchAllProfilesForAdmin() {
       ok: false,
       profiles: [],
       error: (err && err.message) || 'Terjadi kendala saat memuat daftar pengguna.',
+    };
+  }
+}
+
+/**
+ * 7. UBAH PAKET KEANGGOTAAN (`plan_tier`) PENGGUNA OLEH ADMIN
+ */
+export async function updateUserPlanTier(profileId, nextPlanTier) {
+  if (!profileId) {
+    return { ok: false, error: 'ID pengguna tidak valid.' };
+  }
+  const normalizedTier = normalizePlanTier(nextPlanTier);
+
+  if (isAuthInDemoMode() || !isSupabaseConfigured || !supabase) {
+    return {
+      ok: true,
+      profile: { id: String(profileId), plan_tier: normalizedTier },
+    };
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ plan_tier: normalizedTier })
+      .eq('id', profileId)
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      return {
+        ok: false,
+        error:
+          error.message ||
+          'Gagal memperbarui paket keanggotaan pengguna di tabel profiles.',
+      };
+    }
+
+    return {
+      ok: true,
+      profile: data
+        ? { ...data, plan_tier: normalizePlanTier(data.plan_tier) }
+        : { id: String(profileId), plan_tier: normalizedTier },
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: (err && err.message) || 'Terjadi kendala saat memperbarui paket pengguna.',
     };
   }
 }

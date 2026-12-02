@@ -246,12 +246,10 @@ export default function CollectionPage() {
         {/* Header Judul, Tombol Aturan Membaca (Policy), + Buat Cerita, & Tab Semua vs Koleksi */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-5">
           <div>
-            <ColorfulTitle
-              as="h1"
-              text={activeTab === 'semua' ? 'Semua Cerita' : 'Koleksi Tersimpan Saya'}
-              className="font-heading font-extrabold text-2xl sm:text-3xl text-[#FFE9B0]"
-            />
-            <p className="sub-section text-white/90">
+            <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-[#1574FF]">
+              {activeTab === 'semua' ? 'Semua Cerita' : 'Koleksi Tersimpan Saya'}
+            </h1>
+            <p className="sub-section text-[#475569]">
               {activeTab === 'semua'
                 ? 'Jelajahi seluruh cerita anak berdasarkan tema dan kelompok usia'
                 : `Daftar cerita yang kamu simpan ke Koleksi (${collections.length} cerita)`}
@@ -263,10 +261,10 @@ export default function CollectionPage() {
               type="button"
               onClick={() => setShowPolicyDetail((prev) => !prev)}
               aria-expanded={showPolicyDetail}
-              className={`min-h-[44px] px-4 py-2 rounded-full font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-all cursor-pointer border-2 ${
+              className={`min-h-[44px] px-4 py-2 rounded-full font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer border-2 ${
                 policyAgreed
-                  ? 'bg-[#005E5C] border-[#1FAFAA] text-[#FFE9B0] hover:bg-[#062D2C]'
-                  : 'bg-[#FFE9B0] border-[#E07030] text-[#052625] hover:bg-white'
+                  ? 'bg-[#DCFCE7] border-[#00D614] text-[#15803D] hover:bg-[#BBF7D0]'
+                  : 'bg-[#FFF200] border-[#FF4817] text-[#1E293B] hover:bg-[#FEF08A]'
               }`}
             >
               <ShieldCheck className="w-4 h-4" />
@@ -276,7 +274,7 @@ export default function CollectionPage() {
             <button
               type="button"
               onClick={handleCreateStory}
-              className="min-h-[44px] px-4 py-2 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390B] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>+ Buat Cerita</span>
@@ -285,20 +283,20 @@ export default function CollectionPage() {
             <button
               type="button"
               onClick={() => navigate('/cerita-saya')}
-              className="min-h-[44px] px-4 py-2 rounded-full bg-[#1FAFAA] hover:bg-[#159A95] text-[#052625] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-full bg-[#93C5FD] hover:bg-[#60A5FA] text-[#1E293B] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
             >
               <Edit3 className="w-4 h-4" />
               <span>Cerita Saya ({myStories.length})</span>
             </button>
 
-            <div className="inline-flex rounded-full bg-[#005E5C] p-1 border border-[#1FAFAA]/50">
+            <div className="inline-flex rounded-full bg-white p-1 border-2 border-[#DBEAFE] shadow-sm gap-1">
               <button
                 type="button"
                 onClick={() => setActiveTab('semua')}
-                className={`min-h-[40px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`min-h-[40px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
                   activeTab === 'semua'
-                    ? 'bg-[#E07030] text-white shadow-sm'
-                    : 'text-white/85 hover:text-white'
+                    ? 'bg-[#FB923C] text-white shadow-sm'
+                    : 'bg-[#E2E8F0] text-[#1E293B] hover:bg-slate-300'
                 }`}
               >
                 <BookOpen className="w-4 h-4" />
@@ -307,10 +305,10 @@ export default function CollectionPage() {
               <button
                 type="button"
                 onClick={() => setActiveTab('koleksi')}
-                className={`min-h-[40px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`min-h-[40px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
                   activeTab === 'koleksi'
-                    ? 'bg-[#E07030] text-white shadow-sm'
-                    : 'text-white/85 hover:text-white'
+                    ? 'bg-[#FB923C] text-white shadow-sm'
+                    : 'bg-[#E2E8F0] text-[#1E293B] hover:bg-slate-300'
                 }`}
               >
                 <BookmarkCheck className="w-4 h-4" />
@@ -323,32 +321,32 @@ export default function CollectionPage() {
         {/* BANNER & PANEL ATURAN / POLICY DI MENU KOLEKSI */}
         <section
           aria-labelledby="aturan-membaca-heading"
-          className="mb-6 bg-[#005E5C]/95 border-2 border-[#FFE9B0]/70 rounded-[30px] p-4 sm:p-6 shadow-2xl"
+          className="mb-6 bg-white border-2 border-[#DBEAFE] rounded-[30px] p-4 sm:p-6 shadow-xl text-[#1E293B]"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start sm:items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-[#E07030] text-white flex items-center justify-center shrink-0 shadow-md border-2 border-[#FFE9B0]">
+              <div className="w-11 h-11 rounded-2xl bg-[#1574FF] text-white flex items-center justify-center shrink-0 shadow-md">
                 <ShieldCheck className="w-6 h-6" />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2
                     id="aturan-membaca-heading"
-                    className="font-heading font-extrabold text-lg sm:text-xl text-[#FFE9B0]"
+                    className="font-heading font-extrabold text-lg sm:text-xl text-[#1574FF]"
                   >
                     Aturan &amp; Panduan Membaca (Policy)
                   </h2>
                   <span
                     className={`sub-chip px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
                       policyAgreed
-                        ? 'bg-[#1FAFAA] text-[#052625]'
-                        : 'bg-[#E07030] text-white'
+                        ? 'bg-[#DCFCE7] text-[#15803D]'
+                        : 'bg-[#FF4817] text-white'
                     }`}
                   >
                     {policyAgreed ? '✓ Sudah Disetujui Pendamping' : 'Wajib Dibaca Pendamping'}
                   </span>
                 </div>
-                <p className="sub-help text-white/90 mt-0.5">
+                <p className="sub-help text-[#475569] mt-0.5">
                   Panduan penggunaan koleksi cerita BUKUNA bagi orang tua dan guru sebelum mendampingi anak membaca.
                 </p>
               </div>
@@ -358,7 +356,7 @@ export default function CollectionPage() {
               <button
                 type="button"
                 onClick={() => setShowPolicyDetail((prev) => !prev)}
-                className="min-h-[40px] px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-[#FFE9B0] font-heading font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[40px] px-4 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#1574FF] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer"
               >
                 {showPolicyDetail ? (
                   <>
@@ -377,23 +375,23 @@ export default function CollectionPage() {
 
           {/* 4 Poin Aturan Membaca (a, b, c, d) */}
           {showPolicyDetail && (
-            <div className="mt-5 pt-4 border-t border-white/15 space-y-4">
+            <div className="mt-5 pt-4 border-t border-slate-200 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
                 {READING_POLICIES.map((item) => {
                   const PolicyIcon = item.icon;
                   return (
                     <div
                       key={item.code}
-                      className="bg-[#062D2C]/90 border border-[#1FAFAA]/50 rounded-2xl p-4 flex items-start gap-3.5 shadow-md"
+                      className="bg-[#F8FAFC] border-2 border-[#DBEAFE] rounded-2xl p-4 flex items-start gap-3.5 shadow-sm"
                     >
-                      <div className="w-10 h-10 rounded-xl bg-[#1FAFAA] text-[#052625] font-heading font-extrabold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                      <div className="w-10 h-10 rounded-xl bg-[#1574FF] text-white font-heading font-extrabold flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
                         <PolicyIcon className="w-5 h-5" />
                       </div>
                       <div>
-                        <h3 className="font-heading font-extrabold text-sm sm:text-base text-[#FFE9B0]">
+                        <h3 className="font-heading font-extrabold text-sm sm:text-base text-[#1E293B]">
                           ({item.code.toUpperCase()}) {item.title}
                         </h3>
-                        <p className="sub-help mt-1 text-white/90">
+                        <p className="sub-help mt-1 text-[#475569]">
                           {item.desc}
                         </p>
                       </div>
@@ -403,10 +401,10 @@ export default function CollectionPage() {
               </div>
 
               {/* Bar Konfirmasi / Persetujuan Orang Tua & Guru */}
-              <div className="bg-[#1FAFAA] text-[#052625] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-2 border-[#FFE9B0]">
+              <div className="bg-[#DCFCE7] text-[#1E293B] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-2 border-[#00D614]">
                 <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-6 h-6 text-[#052625] shrink-0" />
-                  <p className="sub-help font-bold text-[#052625]">
+                  <CheckCircle2 className="w-6 h-6 text-[#15803D] shrink-0" />
+                  <p className="sub-help font-bold text-[#1E293B]">
                     Sebagai orang tua/guru, saya telah membaca dan menyetujui aturan pendampingan, batas waktu layar, kesesuaian usia, serta hak cipta non-komersial di atas.
                   </p>
                 </div>
@@ -414,7 +412,7 @@ export default function CollectionPage() {
                 <button
                   type="button"
                   onClick={handleAgreePolicy}
-                  className="min-h-[44px] px-5 py-2 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 shadow-md shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-5 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390B] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 shadow-md shrink-0 cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>{policyAgreed ? 'Sudah Disetujui ✓' : 'Saya Mengerti & Setuju'}</span>
@@ -424,17 +422,17 @@ export default function CollectionPage() {
           )}
         </section>
 
-        {/* Tata Letak sesuai File 1 Halaman 3 tengah: Sidebar Kategori + Kategori Usia di kiri, Grid Cerita di kanan */}
+        {/* Tata Letak: Sidebar Kategori + Kategori Usia di kiri, Grid Cerita di kanan */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-          {/* Panel Filter Kategori & Usia (mengikuti struktur File 1 Hal 3 "Daftar Cerita") */}
-          <aside className="md:col-span-4 lg:col-span-3 bg-[#005E5C]/90 border-2 border-[#1FAFAA]/50 rounded-3xl p-4 sm:p-5 shadow-xl">
+          {/* Panel Filter Kategori & Usia (Kontainer Putih Membulat) */}
+          <aside className="md:col-span-4 lg:col-span-3 bg-white border-2 border-[#DBEAFE] rounded-3xl p-4 sm:p-5 shadow-xl">
             <div className="flex items-center justify-between mb-3">
-              <h2 className="font-heading font-bold text-lg text-[#FFE9B0]">Kategori Tema</h2>
+              <h2 className="font-heading font-extrabold text-lg text-[#1574FF]">Kategori Tema</h2>
               {(selectedCategory !== 'Semua Cerita' || selectedAge !== 'Semua') && (
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="text-xs font-bold text-[#FFE9B0] hover:underline flex items-center gap-1 cursor-pointer min-h-[36px]"
+                  className="text-xs font-extrabold text-[#FF4817] hover:underline flex items-center gap-1 cursor-pointer min-h-[36px]"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Reset
@@ -452,22 +450,26 @@ export default function CollectionPage() {
                       onClick={() => setSelectedCategory(category)}
                       className={`w-full min-h-[46px] px-4 py-2.5 text-left font-heading font-bold text-sm sm:text-base flex items-center justify-between transition-colors cursor-pointer rounded-2xl ${
                         isSelected
-                          ? 'bg-[#062D2C] text-[#FFE9B0] shadow-md'
-                          : 'bg-white/10 text-white hover:bg-white/20'
+                          ? 'bg-[#00D614] text-white shadow-md'
+                          : 'bg-[#DBEAFE] text-[#1E293B] hover:bg-[#BFDBFE]'
                       }`}
                     >
                       <span>{category}</span>
-                      <span className="sub-chip px-2 py-0.5 rounded-full bg-white/15 text-white">
+                      <span
+                        className={`sub-chip px-2 py-0.5 rounded-full font-extrabold ${
+                          isSelected ? 'bg-white/25 text-white' : 'bg-white text-[#1574FF]'
+                        }`}
+                      >
                         {category === 'Semua Cerita'
                           ? sourceStories.length
                           : sourceStories.filter((s) => s.kategori === category).length}
                       </span>
                     </button>
 
-                    {/* Sub-panel Kategori Usia di dalam kategori aktif (persis seperti File 1 Hal 3 tengah!) */}
+                    {/* Sub-panel Kategori Usia di dalam kategori aktif */}
                     {isSelected && (
-                      <div className="mt-1.5 bg-[#062D2C]/90 rounded-2xl p-3 border border-[#1FAFAA]/40">
-                        <p className="sub-label uppercase tracking-wider text-[#FFE9B0] mb-2">
+                      <div className="mt-1.5 bg-[#F8FAFC] rounded-2xl p-3 border border-[#DBEAFE]">
+                        <p className="sub-label uppercase tracking-wider text-[#1574FF] font-extrabold mb-2">
                           Kategori Usia
                         </p>
                         <div className="flex flex-wrap gap-1.5">
@@ -478,10 +480,10 @@ export default function CollectionPage() {
                                 key={age.id}
                                 type="button"
                                 onClick={() => setSelectedAge(age.id)}
-                                className={`sub-chip min-h-[38px] px-3 py-1 rounded-full transition-colors cursor-pointer ${
+                                className={`sub-chip min-h-[38px] px-3 py-1 rounded-full font-extrabold transition-colors cursor-pointer ${
                                   activeAge
-                                    ? 'bg-[#E07030] text-white'
-                                    : 'bg-white/15 text-white/90 hover:bg-white/25'
+                                    ? 'bg-[#FF4817] text-white shadow-sm'
+                                    : 'bg-[#DBEAFE] text-[#1E293B] hover:bg-[#BFDBFE]'
                                 }`}
                               >
                                 {age.label}
@@ -500,16 +502,16 @@ export default function CollectionPage() {
           {/* Grid Kartu Cerita & Panel Kelola Koleksi (public.collections & public.collection_items) */}
           <section className="md:col-span-8 lg:col-span-9 space-y-5">
             {activeTab === 'koleksi' && (
-              <div className="bg-[#005E5C]/95 border-2 border-[#1FAFAA]/60 rounded-3xl p-4 sm:p-6 shadow-xl space-y-4">
+              <div className="bg-white border-2 border-[#DBEAFE] rounded-3xl p-4 sm:p-6 shadow-xl space-y-4 text-[#1E293B]">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <FolderHeart className="w-5 h-5 text-[#FFE9B0]" />
-                      <h2 className="font-heading font-extrabold text-lg sm:text-xl text-[#FFE9B0]">
+                      <FolderHeart className="w-5 h-5 text-[#FF4817]" />
+                      <h2 className="font-heading font-extrabold text-lg sm:text-xl text-[#1574FF]">
                         Daftar Koleksi Ceritaku ({userCollections.length})
                       </h2>
                     </div>
-                    <p className="sub-help text-white/85 mt-0.5">
+                    <p className="sub-help text-[#475569] mt-0.5">
                       Buat kelompok koleksi bacaan baru atau kelola daftar cerita di dalam tiap koleksi.
                     </p>
                   </div>
@@ -518,7 +520,7 @@ export default function CollectionPage() {
                     <button
                       type="button"
                       onClick={() => setShowCreateColForm((prev) => !prev)}
-                      className="min-h-[42px] px-4 py-2 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-all cursor-pointer self-start sm:self-center"
+                      className="min-h-[42px] px-4 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390B] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-all cursor-pointer self-start sm:self-center"
                     >
                       <FolderPlus className="w-4 h-4" />
                       <span>
@@ -529,7 +531,7 @@ export default function CollectionPage() {
                     <button
                       type="button"
                       onClick={() => navigate('/masuk')}
-                      className="min-h-[42px] px-4 py-2 rounded-full bg-[#FFE9B0] text-[#052625] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md cursor-pointer self-start sm:self-center"
+                      className="min-h-[42px] px-4 py-2 rounded-full bg-[#FFF200] text-[#1E293B] border-2 border-[#FF4817] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md cursor-pointer self-start sm:self-center"
                     >
                       <span>Masuk untuk Kelola Koleksi</span>
                     </button>
@@ -540,13 +542,13 @@ export default function CollectionPage() {
                 {showCreateColForm && user && (
                   <form
                     onSubmit={handleCreateNewCollection}
-                    className="bg-[#062D2C]/90 border border-[#FFE9B0]/50 rounded-2xl p-4 space-y-3"
+                    className="bg-[#F8FAFC] border-2 border-[#DBEAFE] rounded-2xl p-4 space-y-3"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label
                           htmlFor="new-collection-name"
-                          className="block text-xs font-extrabold text-[#FFE9B0] mb-1"
+                          className="block text-xs font-extrabold text-[#1E293B] mb-1"
                         >
                           Nama Koleksi *
                         </label>
@@ -558,13 +560,13 @@ export default function CollectionPage() {
                           placeholder="Contoh: Bacaan Sebelum Tidur"
                           maxLength={60}
                           required
-                          className="w-full min-h-[42px] rounded-xl bg-[#005E5C] border border-[#1FAFAA]/60 px-3.5 py-2 text-sm font-bold text-white placeholder:text-white/50 focus:outline-none focus:border-[#FFE9B0]"
+                          className="w-full min-h-[42px] rounded-xl bg-white border-2 border-slate-200 px-3.5 py-2 text-sm font-bold text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#1574FF]"
                         />
                       </div>
                       <div>
                         <label
                           htmlFor="new-collection-desc"
-                          className="block text-xs font-extrabold text-[#FFE9B0] mb-1"
+                          className="block text-xs font-extrabold text-[#1E293B] mb-1"
                         >
                           Deskripsi Singkat
                         </label>
@@ -575,7 +577,7 @@ export default function CollectionPage() {
                           onChange={(e) => setNewColDesc(e.target.value)}
                           placeholder="Contoh: Cerita favorit anak setiap malam"
                           maxLength={140}
-                          className="w-full min-h-[42px] rounded-xl bg-[#005E5C] border border-[#1FAFAA]/60 px-3.5 py-2 text-sm font-bold text-white placeholder:text-white/50 focus:outline-none focus:border-[#FFE9B0]"
+                          className="w-full min-h-[42px] rounded-xl bg-white border-2 border-slate-200 px-3.5 py-2 text-sm font-bold text-[#1E293B] placeholder:text-slate-400 focus:outline-none focus:border-[#1574FF]"
                         />
                       </div>
                     </div>
@@ -583,14 +585,14 @@ export default function CollectionPage() {
                       <button
                         type="button"
                         onClick={() => setShowCreateColForm(false)}
-                        className="min-h-[38px] px-4 py-1.5 rounded-full bg-white/15 text-white text-xs font-bold cursor-pointer"
+                        className="min-h-[38px] px-4 py-1.5 rounded-full bg-slate-200 text-[#1E293B] text-xs font-bold cursor-pointer"
                       >
                         Batal
                       </button>
                       <button
                         type="submit"
                         disabled={isCreatingCol}
-                        className="min-h-[38px] px-5 py-1.5 rounded-full bg-[#1FAFAA] hover:bg-[#159A95] text-[#052625] font-heading font-extrabold text-xs sm:text-sm shadow-md cursor-pointer"
+                        className="min-h-[38px] px-5 py-1.5 rounded-full bg-[#00D614] hover:bg-[#00B811] text-white font-heading font-extrabold text-xs sm:text-sm shadow-md cursor-pointer"
                       >
                         {isCreatingCol ? 'Menyimpan...' : 'Simpan Koleksi'}
                       </button>
@@ -605,8 +607,8 @@ export default function CollectionPage() {
                     onClick={() => setSelectedCollectionId('ALL')}
                     className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-heading font-extrabold transition-all cursor-pointer border-2 ${
                       selectedCollectionId === 'ALL'
-                        ? 'bg-[#FFE9B0] border-[#E07030] text-[#052625] shadow-sm'
-                        : 'bg-[#062D2C]/80 border-white/20 text-white/90 hover:bg-[#062D2C]'
+                        ? 'bg-[#FFF200] border-[#FF4817] text-[#1E293B] shadow-sm'
+                        : 'bg-[#DBEAFE] border-transparent text-[#1E293B] hover:bg-[#BFDBFE]'
                     }`}
                   >
                     Semua Koleksi ({collections.length})
@@ -622,8 +624,8 @@ export default function CollectionPage() {
                         key={col.id}
                         className={`inline-flex items-center rounded-full border-2 transition-all ${
                           activeCol
-                            ? 'bg-[#1FAFAA] border-[#FFE9B0] text-[#052625] shadow-sm'
-                            : 'bg-[#062D2C]/85 border-white/20 text-white'
+                            ? 'bg-[#1574FF] border-[#FFF200] text-white shadow-sm'
+                            : 'bg-[#DBEAFE] border-transparent text-[#1E293B]'
                         }`}
                       >
                         <button
@@ -640,8 +642,8 @@ export default function CollectionPage() {
                           aria-label={`Hapus koleksi ${col.name}`}
                           className={`mr-1.5 w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                             activeCol
-                              ? 'hover:bg-black/15 text-[#052625]'
-                              : 'hover:bg-red-500/30 text-red-300'
+                              ? 'hover:bg-white/20 text-white'
+                              : 'hover:bg-red-100 text-red-600'
                           }`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -653,15 +655,15 @@ export default function CollectionPage() {
 
                 {/* Detail Koleksi Terpilih & Tambah Cerita Cepat ke Koleksi */}
                 {user && (
-                  <div className="pt-2 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="text-xs sm:text-sm text-white/90">
+                  <div className="pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="text-xs sm:text-sm text-[#475569]">
                       {activeCollectionObj ? (
                         <div>
-                          <span className="font-extrabold text-[#FFE9B0]">
+                          <span className="font-extrabold text-[#1574FF]">
                             {activeCollectionObj.name}
                           </span>
                           {activeCollectionObj.description && (
-                            <span className="text-white/80">
+                            <span className="text-[#475569]">
                               {' '}
                               — {activeCollectionObj.description}
                             </span>
@@ -679,7 +681,7 @@ export default function CollectionPage() {
                         aria-label="Pilih cerita untuk ditambahkan ke koleksi"
                         value={selectedStoryToAdd}
                         onChange={(e) => setSelectedStoryToAdd(e.target.value)}
-                        className="min-h-[38px] max-w-[230px] rounded-full bg-[#062D2C] border border-[#1FAFAA]/60 px-3 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-[#FFE9B0]"
+                        className="min-h-[38px] max-w-[230px] rounded-full bg-[#F8FAFC] border-2 border-[#DBEAFE] px-3 py-1.5 text-xs font-bold text-[#1E293B] focus:outline-none focus:border-[#1574FF]"
                       >
                         <option value="">+ Pilih cerita ke koleksi...</option>
                         {stories.map((st) => (
@@ -695,8 +697,8 @@ export default function CollectionPage() {
                         disabled={!selectedStoryToAdd}
                         className={`min-h-[38px] px-4 py-1.5 rounded-full font-heading font-extrabold text-xs transition-all ${
                           selectedStoryToAdd
-                            ? 'bg-[#FFE9B0] hover:bg-white text-[#052625] shadow-sm cursor-pointer'
-                            : 'bg-white/10 text-white/40 cursor-not-allowed'
+                            ? 'bg-[#FF4817] hover:bg-[#E0390B] text-white shadow-sm cursor-pointer'
+                            : 'bg-slate-200 text-slate-400 cursor-not-allowed'
                         }`}
                       >
                         Tambah
@@ -709,9 +711,9 @@ export default function CollectionPage() {
 
             {filteredStories.length > 0 ? (
               <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-                {filteredStories.map((story) => (
+                {filteredStories.map((story, idx) => (
                   <div key={story.id} className="relative group/colitem">
-                    <StoryCard story={story} showProgress={true} />
+                    <StoryCard story={story} showProgress={true} colorIndex={idx} />
                     {activeTab === 'koleksi' && (
                       <button
                         type="button"
@@ -724,7 +726,7 @@ export default function CollectionPage() {
                           )
                         }
                         title="Hapus cerita ini dari koleksi"
-                        className="mt-2 w-full min-h-[36px] px-3 py-1.5 rounded-full bg-[#062D2C]/90 hover:bg-red-500/80 border border-red-300/50 text-red-200 hover:text-white font-heading font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-colors cursor-pointer"
+                        className="mt-2 w-full min-h-[36px] px-3 py-1.5 rounded-full bg-white hover:bg-red-50 border-2 border-red-300 text-red-600 font-heading font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Hapus dari Koleksi</span>
@@ -734,14 +736,14 @@ export default function CollectionPage() {
                 ))}
               </div>
             ) : (
-              <div className="bg-[#005E5C]/90 border-2 border-[#1FAFAA]/50 rounded-3xl p-8 text-center">
-                <Sparkles className="w-12 h-12 text-[#FFE9B0] mx-auto mb-3" />
-                <h3 className="font-heading text-xl font-bold text-[#FFE9B0]">
+              <div className="bg-white border-2 border-[#DBEAFE] rounded-3xl p-8 text-center shadow-lg">
+                <Sparkles className="w-12 h-12 text-[#FF4817] mx-auto mb-3" />
+                <h3 className="font-heading text-xl font-bold text-[#1574FF]">
                   {activeTab === 'koleksi'
                     ? 'Koleksi Ini Masih Kosong'
                     : 'Belum ada cerita untuk pilihan ini'}
                 </h3>
-                <p className="sub-section mt-1.5 text-white/90 max-w-md mx-auto">
+                <p className="sub-section mt-1.5 text-[#475569] max-w-md mx-auto">
                   {activeTab === 'koleksi'
                     ? 'Kamu bisa memilih cerita dari menu dropdown "+ Pilih cerita ke koleksi..." di atas atau menekan tombol "+ Koleksi" pada halaman Detail Cerita.'
                     : 'Coba pilih kategori tema atau rentang usia lain untuk melihat cerita seru lainnya.'}
@@ -752,7 +754,7 @@ export default function CollectionPage() {
                     handleReset();
                     setActiveTab('semua');
                   }}
-                  className="mt-5 min-h-[46px] px-6 py-2.5 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-bold text-sm cursor-pointer"
+                  className="mt-5 min-h-[46px] px-6 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390B] text-white font-bold text-sm cursor-pointer shadow-md"
                 >
                   Lihat Semua Cerita
                 </button>

@@ -136,7 +136,7 @@ export default function LoginPage() {
 
   return (
     <main className="bukuna-doodle-bg min-h-screen w-full flex flex-col items-center justify-center px-4 sm:px-6 py-8">
-      <div className="w-full max-w-md bg-[#005E5C]/85 backdrop-blur-md border-2 border-[#1FAFAA]/50 rounded-[32px] px-5 sm:px-8 py-6 sm:py-8 shadow-2xl">
+      <div className="w-full max-w-md bg-white border-2 border-[#DBEAFE] rounded-[32px] px-5 sm:px-8 py-6 sm:py-8 shadow-xl">
         {/* Tombol Kembali */}
         <div className="flex items-center justify-between mb-2">
           <button
@@ -150,7 +150,7 @@ export default function LoginPage() {
                 navigate('/auth');
               }
             }}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-sm font-bold text-white transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-sm font-bold text-[#1574FF] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{forgotMode ? 'Kembali Masuk' : 'Kembali'}</span>
@@ -160,7 +160,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={handleFillDemo}
-              className="text-xs font-bold text-[#FFE9B0] hover:underline cursor-pointer min-h-[44px] px-2"
+              className="text-xs font-bold text-[#1574FF] hover:underline cursor-pointer min-h-[44px] px-2"
             >
               Isi Akun Demo
             </button>
@@ -170,14 +170,14 @@ export default function LoginPage() {
         {/* Logo resmi Bukuna di tengah atas */}
         <div className="flex flex-col items-center text-center">
           <Logo size="md" className="mb-4" />
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#FFE9B0]">
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#1574FF]">
             {isPasswordRecovery
               ? 'Atur Kata Sandi Baru'
               : forgotMode
               ? 'Lupa Kata Sandi'
               : 'Masuk ke Bukuna'}
           </h1>
-          <p className="sub-section mt-1 text-white/85">
+          <p className="sub-section mt-1 text-[#475569]">
             {isPasswordRecovery
               ? 'Masukkan kata sandi baru (minimal 8 karakter) untuk akun BUKUNA Anda'
               : forgotMode
@@ -190,20 +190,20 @@ export default function LoginPage() {
         {error && (
           <div
             role="alert"
-            className="sub-help mt-5 p-3.5 rounded-2xl bg-red-500/20 border-2 border-red-300 text-white flex items-start gap-2.5 text-left"
+            className="sub-help mt-5 p-3.5 rounded-2xl bg-[#FEE2E2] border-2 border-[#FCA5A5] text-[#B91C1C] flex items-start gap-2.5 text-left"
           >
-            <AlertCircle className="w-5 h-5 text-[#FFE9B0] shrink-0 mt-0.5" />
+            <AlertCircle className="w-5 h-5 text-[#DC2626] shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
-        {/* Pesan Sukses / Info (mis. email reset terkirim) */}
+        {/* Pesan Sukses / Info */}
         {infoMessage && (
           <div
             role="status"
-            className="sub-help mt-5 p-3.5 rounded-2xl bg-[#1FAFAA]/25 border-2 border-[#FFE9B0] text-white flex items-start gap-2.5 text-left"
+            className="sub-help mt-5 p-3.5 rounded-2xl bg-[#DCFCE7] border-2 border-[#86EFAC] text-[#065F46] flex items-start gap-2.5 text-left"
           >
-            <CheckCircle2 className="w-5 h-5 text-[#FFE9B0] shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-5 h-5 text-[#00D614] shrink-0 mt-0.5" />
             <span>{infoMessage}</span>
           </div>
         )}
@@ -228,7 +228,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="mt-2 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"
+              className="mt-2 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"
             >
               {isSubmitting ? 'MENYIMPAN...' : 'SIMPAN KATA SANDI BARU'}
             </button>
@@ -252,7 +252,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="mt-2 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"
+              className="mt-2 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"
             >
               {isSubmitting ? 'MENGIRIM TAUTAN...' : 'KIRIM TAUTAN RESET'}
             </button>
@@ -264,7 +264,7 @@ export default function LoginPage() {
                 setError('');
                 setInfoMessage('');
               }}
-              className="w-full min-h-[44px] py-2 text-center text-sm font-bold text-[#FFE9B0] hover:underline cursor-pointer"
+              className="w-full min-h-[44px] py-2 text-center text-sm font-bold text-[#1574FF] hover:underline cursor-pointer"
             >
               Kembali ke Halaman Masuk
             </button>
@@ -308,7 +308,7 @@ export default function LoginPage() {
                     setError('');
                     setInfoMessage('');
                   }}
-                  className="text-xs font-extrabold text-[#FFE9B0] hover:underline cursor-pointer py-1 px-1"
+                  className="text-xs font-extrabold text-[#1574FF] hover:underline cursor-pointer py-1 px-1"
                 >
                   Lupa kata sandi?
                 </button>
@@ -318,16 +318,16 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="mt-1 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"
+              className="mt-1 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"
             >
               {isSubmitting ? 'MEMPROSES...' : 'MASUK'}
             </button>
           </form>
         )}
 
-        <div className="mt-6 text-center text-sm text-white/90">
+        <div className="mt-6 text-center text-sm text-[#475569]">
           Belum punya akun?{' '}
-          <Link to="/daftar" className="font-extrabold text-[#FFE9B0] hover:underline">
+          <Link to="/daftar" className="font-extrabold text-[#1574FF] hover:underline">
             Daftar Sekarang
           </Link>
         </div>
@@ -342,7 +342,7 @@ export default function LoginPage() {
                   navigate('/beranda');
                 }
               }}
-              className="text-xs font-bold text-white/80 hover:text-[#FFE9B0] underline cursor-pointer py-2"
+              className="text-xs font-bold text-[#475569] hover:text-[#1574FF] underline cursor-pointer py-2"
             >
               Lewati & Masuk dengan Akun Demo Bukuna Study
             </button>

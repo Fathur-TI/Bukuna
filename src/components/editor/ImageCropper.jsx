@@ -73,22 +73,22 @@ export default function ImageCropper({
   };
 
   return (
-    <div className="bg-[#062D2C] border-2 border-[#FFE9B0]/60 rounded-[26px] p-4 sm:p-5 shadow-2xl mt-3">
+    <div className="bg-white border-2 border-[#1574FF] rounded-[26px] p-4 sm:p-5 shadow-2xl mt-3 text-[#1E293B]">
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2">
-          <Crop className="w-5 h-5 text-[#FFE9B0]" />
-          <h4 className="font-heading font-extrabold text-base sm:text-lg text-[#FFE9B0]">
+          <Crop className="w-5 h-5 text-[#1574FF]" />
+          <h4 className="font-heading font-extrabold text-base sm:text-lg text-[#1574FF]">
             Sesuaikan &amp; Potong Gambar
           </h4>
         </div>
-        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#007A78] text-white">
+        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#E0F2FE] text-[#1574FF]">
           {aspectLabel}
         </span>
       </div>
 
       {/* Kotak Pratinjau Crop */}
       <div
-        className="w-full max-w-[320px] mx-auto rounded-2xl overflow-hidden bg-black/45 border-2 border-[#1FAFAA] relative flex items-center justify-center"
+        className="w-full max-w-[320px] mx-auto rounded-2xl overflow-hidden bg-slate-100 border-2 border-[#DBEAFE] relative flex items-center justify-center"
         style={{ aspectRatio: aspectRatio === 1 ? '1 / 1' : '4 / 3.6' }}
       >
         {previewUrl && (
@@ -110,16 +110,16 @@ export default function ImageCropper({
             type="button"
             onClick={handleRotate}
             disabled={processing}
-            className="min-h-[44px] px-4 py-2 rounded-full bg-[#007A78] hover:bg-[#1FAFAA] text-white hover:text-[#052625] font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition-colors cursor-pointer shadow-sm"
           >
             <RotateCw className="w-4 h-4" />
             <span>Putar 90° ({rotation}°)</span>
           </button>
 
-          <div className="flex items-center gap-2 flex-1 min-w-[160px] bg-white/10 px-3 py-2 rounded-full">
+          <div className="flex items-center gap-2 flex-1 min-w-[160px] bg-[#F8FAFC] border border-slate-200 px-3 py-2 rounded-full">
             <label
               htmlFor="crop-zoom-range"
-              className="text-xs font-bold text-[#FFE9B0] shrink-0"
+              className="text-xs font-bold text-[#1E293B] shrink-0"
             >
               Perbesar:
             </label>
@@ -132,15 +132,15 @@ export default function ImageCropper({
               step="0.1"
               value={zoom}
               onChange={(e) => setZoom(parseFloat(e.target.value) || 1)}
-              className="w-full cursor-pointer"
+              className="w-full cursor-pointer accent-[#1574FF]"
             />
           </div>
         </div>
 
-        <div className="flex items-center gap-2 bg-white/10 px-3 py-2 rounded-full">
+        <div className="flex items-center gap-2 bg-[#F8FAFC] border border-slate-200 px-3 py-2 rounded-full">
           <label
             htmlFor="crop-offset-y"
-            className="text-xs font-bold text-[#FFE9B0] shrink-0"
+            className="text-xs font-bold text-[#1E293B] shrink-0"
           >
             Geser Atas/Bawah:
           </label>
@@ -153,21 +153,21 @@ export default function ImageCropper({
             step="0.1"
             value={offsetY}
             onChange={(e) => setOffsetY(parseFloat(e.target.value) || 0)}
-            className="w-full cursor-pointer"
+            className="w-full cursor-pointer accent-[#1574FF]"
           />
         </div>
       </div>
 
       {/* Bar Progress saat Memproses */}
       {processing && (
-        <div className="mt-3 bg-white/10 rounded-xl p-3">
-          <div className="flex items-center justify-between text-xs font-bold text-[#FFE9B0] mb-1">
+        <div className="mt-3 bg-[#E0F2FE] rounded-xl p-3 border border-[#93C5FD]">
+          <div className="flex items-center justify-between text-xs font-bold text-[#1574FF] mb-1">
             <span>Mengompres &amp; menyimpan gambar...</span>
             <span>{progress}%</span>
           </div>
-          <div className="w-full h-2.5 bg-black/35 rounded-full overflow-hidden">
+          <div className="w-full h-2.5 bg-white rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#E07030] rounded-full transition-all"
+              className="h-full bg-[#FF4817] rounded-full transition-all"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -175,7 +175,7 @@ export default function ImageCropper({
       )}
 
       {errorMsg && (
-        <p className="mt-2 text-xs font-bold text-red-300 bg-red-500/20 px-3 py-2 rounded-xl">
+        <p className="mt-2 text-xs font-bold text-[#B91C1C] bg-[#FEE2E2] border border-[#FCA5A5] px-3 py-2 rounded-xl">
           {errorMsg}
         </p>
       )}
@@ -186,7 +186,7 @@ export default function ImageCropper({
           type="button"
           onClick={onCancel}
           disabled={processing}
-          className="min-h-[44px] px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer"
+          className="min-h-[44px] px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-[#1E293B] font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer"
         >
           <XCircle className="w-4 h-4" />
           <span>Batal</span>
@@ -196,7 +196,7 @@ export default function ImageCropper({
           type="button"
           onClick={handleApply}
           disabled={processing}
-          className="min-h-[44px] px-5 py-2 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md cursor-pointer"
+          className="min-h-[44px] px-5 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md cursor-pointer"
         >
           <Check className="w-4 h-4" />
           <span>{processing ? 'Memproses...' : 'Gunakan Gambar Ini'}</span>

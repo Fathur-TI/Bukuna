@@ -47,8 +47,8 @@ export default function CountObjects({
   return (
     <div className="space-y-5">
       {/* Papan Objek untuk Dihitung */}
-      <div className="bg-[#062D2C]/85 border-2 border-[#1FAFAA]/60 rounded-[28px] p-4 sm:p-6 text-center shadow-inner">
-        <p className="text-xs sm:text-sm font-extrabold text-[#FFE9B0] mb-3">
+      <div className="bg-[#F8FAFC] border-2 border-[#DBEAFE] rounded-[28px] p-4 sm:p-6 text-center shadow-inner">
+        <p className="text-xs sm:text-sm font-extrabold text-[#1574FF] mb-3">
           👆 Ketuk setiap {objectName.toLowerCase()} untuk menghitung bersama!
         </p>
 
@@ -67,12 +67,12 @@ export default function CountObjects({
                 aria-label={`${objectName} ke-${idx + 1}`}
                 className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 flex flex-col items-center justify-center transition-all cursor-pointer ${
                   isCounted
-                    ? 'bg-[#1FAFAA]/35 border-[#FFE9B0] scale-105 shadow-md'
-                    : 'bg-[#005E5C] border-white/25 hover:border-[#FFE9B0]'
+                    ? 'bg-[#FFF200] border-[#FF4817] scale-105 shadow-md'
+                    : 'bg-white border-[#DBEAFE] hover:border-[#1574FF]'
                 }`}
               >
                 <span className="text-3xl sm:text-4xl select-none">{objectEmoji}</span>
-                <span className="mt-0.5 text-[11px] font-extrabold text-[#FFE9B0]">
+                <span className="mt-0.5 text-[11px] font-extrabold text-[#1E293B]">
                   {idx + 1}
                 </span>
               </button>
@@ -81,7 +81,7 @@ export default function CountObjects({
         </div>
       </div>
 
-      {/* Pilihan Angka Besar Berwarna (minimal 96x96px) */}
+      {/* Pilihan Angka Besar Berwarna */}
       <div
         role="group"
         aria-label="Pilihan jawaban angka"
@@ -105,25 +105,25 @@ export default function CountObjects({
                 }
                 onSelectOption(isCorrectOpt, opt.id);
               }}
-              className={`relative min-h-[104px] min-w-[96px] p-4 rounded-[28px] border-4 flex flex-col items-center justify-center gap-1 shadow-xl transition-all cursor-pointer ${
+              className={`relative min-h-[104px] min-w-[96px] p-4 rounded-[28px] border-4 flex flex-col items-center justify-center gap-1 shadow-lg transition-all cursor-pointer ${
                 highlightAsSolved
-                  ? 'bg-[#1FAFAA] border-[#FFE9B0] text-[#052625] scale-105 ring-4 ring-[#FFE9B0]'
+                  ? 'bg-[#00D614] border-[#FFF200] text-white scale-105 ring-4 ring-[#00D614]/30'
                   : highlightAsHint
-                  ? 'bg-[#E07030] border-[#FFE9B0] text-white ring-4 ring-[#FFE9B0] scale-105 bukuna-hint-glow'
+                  ? 'bg-[#FF4817] border-[#FFF200] text-white ring-4 ring-[#FFF200] scale-105 bukuna-hint-glow'
                   : wasTried
-                  ? 'bg-[#062D2C]/50 border-white/15 text-white/50 opacity-40'
-                  : 'bg-[#E07030] hover:bg-[#C95B1E] border-white/30 hover:border-[#FFE9B0] text-white active:scale-95'
+                  ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-55'
+                  : 'bg-[#FF4817] hover:bg-[#E0390E] border-white hover:border-[#FFF200] text-white active:scale-95'
               }`}
             >
               {highlightAsHint && (
-                <span className="absolute -top-3 right-2 px-2.5 py-0.5 rounded-full bg-[#FFE9B0] text-[#052625] text-[11px] font-extrabold shadow-md inline-flex items-center gap-1">
-                  <Sparkles className="w-3 h-3" />
+                <span className="absolute -top-3 right-2 px-2.5 py-0.5 rounded-full bg-[#FFF200] text-[#1E293B] text-[11px] font-extrabold shadow-md inline-flex items-center gap-1">
+                  <Sparkles className="w-3 h-3 text-[#FF4817]" />
                   <span>Ini!</span>
                 </span>
               )}
 
               {highlightAsSolved && (
-                <span className="absolute top-2 right-2 w-7 h-7 rounded-full bg-[#052625] text-[#FFE9B0] flex items-center justify-center">
+                <span className="absolute top-2 right-2 w-7 h-7 rounded-full bg-white text-[#00D614] flex items-center justify-center shadow">
                   <CheckCircle2 className="w-4 h-4" />
                 </span>
               )}

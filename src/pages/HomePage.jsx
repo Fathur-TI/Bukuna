@@ -112,8 +112,8 @@ export default function HomePage() {
       <Header />
 
       <main className="flex-1 w-full max-w-[1200px] mx-auto">
-        {/* HERO SECTION (Sesuai File 2: ilustrasi tanpa kartu di kanan teks hero 45-50% di mobile >=360px, turun ke bawah teks di <360px, max 460px di desktop) */}
-        <section className="px-4 sm:px-6 pt-3 pb-5 lg:py-8">
+        {/* HERO SECTION */}
+        <section className="px-4 sm:px-6 pt-4 pb-6 lg:py-8">
           <div className="bukuna-hero-layout flex flex-row items-center justify-between gap-2 sm:gap-6 lg:gap-8">
             {/* Teks Hero Kiri */}
             <div className="bukuna-hero-text w-[52%] sm:w-1/2 text-left z-10">
@@ -121,40 +121,40 @@ export default function HomePage() {
                 as="h1"
                 text="Cerita Seru Untuk Dunia Kecilnya"
                 highlight="Dunia"
-                className="bukuna-hero-title-wrap font-heading font-extrabold text-[#FFE9B0] text-2xl sm:text-4xl lg:text-5xl tracking-tight drop-shadow-xs"
+                className="bukuna-hero-title-wrap font-heading font-extrabold text-3xl sm:text-4xl lg:text-5xl tracking-tight"
               />
-              <p className="sub-hero bukuna-hero-sub-enter mt-2 sm:mt-4 text-white/95 max-w-md">
+              <p className="sub-hero bukuna-hero-sub-enter mt-2.5 sm:mt-4 text-[#334155] font-semibold max-w-md">
                 Temukan berbagai cerita anak yang penuh nilai, imajinasi, dan petualangan.
               </p>
             </div>
 
-            {/* Ilustrasi Anak Membaca di Sofa Kanan (tanpa kartu, langsung di atas latar teal) */}
+            {/* Ilustrasi Anak Membaca di Sofa Kanan */}
             <div className="bukuna-hero-media w-[48%] sm:w-1/2 flex justify-end items-center">
               <HeroIllustration className="w-full max-w-[220px] sm:max-w-[360px] lg:max-w-[460px]" />
             </div>
           </div>
         </section>
 
-        {/* PANEL "PILIHAN CERITA" (#1FAFAA sesuai File 2 Halaman 1 kanan) */}
+        {/* PANEL "PILIHAN CERITA" (Kontainer Putih Membulat Bersih) */}
         <section
           aria-labelledby="pilihan-cerita-heading"
-          className="bg-[#1FAFAA] rounded-t-[34px] lg:rounded-[36px] px-4 sm:px-6 lg:px-8 pt-6 pb-8 sm:pb-10 shadow-[0_-6px_24px_rgba(0,40,39,0.28)]"
+          className="bg-white border-2 border-[#DBEAFE] rounded-t-[34px] lg:rounded-[36px] px-4 sm:px-6 lg:px-8 pt-6 pb-8 sm:pb-10 shadow-xl"
         >
           <div className="flex flex-col items-center text-center mb-5">
-            <ColorfulTitle
-              as="h2"
+            <h2
               id="pilihan-cerita-heading"
-              text="Pilihan Cerita"
-              className="font-heading font-extrabold text-2xl sm:text-3xl text-[#FFE9B0] drop-shadow-xs"
-            />
-            <p className="sub-section text-[#052625] mt-0.5">
+              className="font-heading font-extrabold text-2xl sm:text-3xl text-[#1574FF]"
+            >
+              Pilihan Cerita
+            </h2>
+            <p className="sub-section text-[#475569] mt-0.5">
               Pilih berdasarkan tema pembelajaran dan rentang usia anak
             </p>
           </div>
 
-          {/* Filter Kategori Tema (Chip otomatis dari data cerita aktif) */}
+          {/* Filter Kategori Tema (Chip Hijau #00D614 aktif / Biru Muda #DBEAFE non-aktif) */}
           <div className="mb-3">
-            <span className="sub-label block uppercase tracking-wider text-[#052625] mb-2">
+            <span className="sub-label block uppercase tracking-wider text-[#1E293B] font-bold mb-2">
               Filter Kategori Tema:
             </span>
             <div
@@ -169,10 +169,10 @@ export default function HomePage() {
                     key={category}
                     type="button"
                     onClick={() => setSelectedCategory(category)}
-                    className={`sub-chip min-h-[44px] px-4 py-2 rounded-full transition-all cursor-pointer ${
+                    className={`sub-chip min-h-[44px] px-4 py-2 rounded-full font-extrabold transition-all cursor-pointer ${
                       active
-                        ? 'bg-[#062D2C] text-[#FFE9B0] shadow-md scale-[1.02]'
-                        : 'bg-[#007A78]/85 text-white hover:bg-[#005E5C]'
+                        ? 'bg-[#00D614] text-white shadow-md scale-[1.02]'
+                        : 'bg-[#DBEAFE] text-[#1E293B] hover:bg-[#BFDBFE]'
                     }`}
                   >
                     {category}
@@ -182,10 +182,10 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Filter Kategori Usia (Chip) */}
+          {/* Filter Kategori Usia (Chip Oranye #FF4817 aktif / Biru Muda #DBEAFE non-aktif) */}
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="sub-label block uppercase tracking-wider text-[#052625] mb-2">
+              <span className="sub-label block uppercase tracking-wider text-[#1E293B] font-bold mb-2">
                 Filter Rentang Usia:
               </span>
               <div
@@ -200,10 +200,10 @@ export default function HomePage() {
                       key={age.id}
                       type="button"
                       onClick={() => setSelectedAge(age.id)}
-                      className={`sub-chip min-h-[44px] px-4 py-2 rounded-full transition-all cursor-pointer ${
+                      className={`sub-chip min-h-[44px] px-4 py-2 rounded-full font-extrabold transition-all cursor-pointer ${
                         active
-                          ? 'bg-[#E07030] text-white shadow-md scale-[1.02] ring-2 ring-[#FFE9B0]'
-                          : 'bg-white/85 text-[#062D2C] hover:bg-white'
+                          ? 'bg-[#FF4817] text-white shadow-md scale-[1.02] ring-2 ring-[#FFF200]'
+                          : 'bg-[#DBEAFE] text-[#1E293B] hover:bg-[#BFDBFE]'
                       }`}
                     >
                       {age.label}
@@ -217,7 +217,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={handleResetFilter}
-                className="sub-chip min-h-[44px] px-4 py-2 rounded-full bg-[#062D2C]/15 hover:bg-[#062D2C]/25 text-[#062D2C] inline-flex items-center gap-1.5 cursor-pointer self-end"
+                className="sub-chip min-h-[44px] px-4 py-2 rounded-full bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#1574FF] font-extrabold inline-flex items-center gap-1.5 cursor-pointer self-end"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Reset Filter ({filteredStories.length} cerita)</span>
@@ -225,26 +225,31 @@ export default function HomePage() {
             )}
           </div>
 
-          {/* Grid Kartu Cerita (lebar kartu tetap/maksimal, 2 kolom di HP, 3 di tablet, 4 di desktop) */}
+          {/* Grid Kartu Cerita Warna-Warni Bergantian */}
           {filteredStories.length > 0 ? (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5">
-              {filteredStories.map((story) => (
-                <StoryCard key={story.id} story={story} showProgress={true} />
+              {filteredStories.map((story, idx) => (
+                <StoryCard
+                  key={story.id}
+                  story={story}
+                  showProgress={true}
+                  colorIndex={idx}
+                />
               ))}
             </div>
           ) : (
-            <div className="my-6 bg-[#007A78]/90 rounded-3xl p-8 text-center max-w-md mx-auto border-2 border-white/20">
-              <Sparkles className="w-12 h-12 text-[#FFE9B0] mx-auto mb-3" />
-              <h3 className="font-heading text-xl font-bold text-[#FFE9B0]">
+            <div className="my-6 bg-[#F8FAFC] rounded-3xl p-8 text-center max-w-md mx-auto border-2 border-[#DBEAFE]">
+              <Sparkles className="w-12 h-12 text-[#FF4817] mx-auto mb-3" />
+              <h3 className="font-heading text-xl font-bold text-[#1574FF]">
                 Belum ada cerita untuk pilihan ini
               </h3>
-              <p className="sub-section mt-1 text-white/90">
+              <p className="sub-section mt-1 text-[#475569]">
                 Coba pilih kategori tema atau rentang usia lain untuk melihat cerita seru lainnya.
               </p>
               <button
                 type="button"
                 onClick={handleResetFilter}
-                className="mt-5 min-h-[46px] px-6 py-2.5 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-bold text-sm shadow-md cursor-pointer"
+                className="mt-5 min-h-[46px] px-6 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390B] text-white font-bold text-sm shadow-md cursor-pointer"
               >
                 Lihat Semua Cerita
               </button>
@@ -257,60 +262,76 @@ export default function HomePage() {
           aria-labelledby="dasar-pengembangan-heading"
           className="px-4 sm:px-6 lg:px-0 pt-7 pb-4"
         >
-          <div className="bg-[#005E5C]/90 border-2 border-[#1FAFAA]/60 rounded-[34px] p-5 sm:p-8 shadow-2xl">
+          <div className="bg-white border-2 border-[#DBEAFE] rounded-[34px] p-5 sm:p-8 shadow-xl">
             {/* Header Seksi Edukasi */}
             <div className="text-center max-w-3xl mx-auto">
-              <span className="sub-chip inline-flex items-center gap-1.5 px-4 py-1 rounded-full bg-[#E07030] text-white uppercase tracking-wider mb-2.5 shadow-sm">
+              <span className="sub-chip inline-flex items-center gap-1.5 px-4 py-1 rounded-full bg-[#FF4817] text-white font-extrabold uppercase tracking-wider mb-2.5 shadow-sm">
                 <ShieldCheck className="w-4 h-4" />
                 <span>LITERASI ANAK &amp; PERAN ORANG TUA</span>
               </span>
 
-              <ColorfulTitle
-                as="h2"
+              <h2
                 id="dasar-pengembangan-heading"
-                text="Dasar Pengembangan & Data Minat Baca"
-                className="font-heading font-extrabold text-2xl sm:text-3xl lg:text-4xl text-[#FFE9B0] leading-tight"
-              />
+                className="font-heading font-extrabold text-2xl sm:text-3xl lg:text-4xl text-[#1574FF] leading-tight"
+              >
+                Dasar Pengembangan &amp; Data Minat Baca
+              </h2>
 
-              <p className="sub-body mt-3 text-white/95">
+              <p className="sub-body mt-3 text-[#334155]">
                 Peran aktif orang tua dalam mendampingi dan membiasakan aktivitas membaca sejak dini merupakan fondasi utama bagi perkembangan kognitif, daya imajinasi, dan kepekaan empati anak. BUKUNA hadir sebagai media literasi digital yang hangat, terarah, dan ramah untuk mendampingi tumbuh kembang semua anak bersama keluarga.
               </p>
             </div>
 
-            {/* 3 Kartu Statistik / Data Pendukung (UNESCO, Perpusnas, 15 Menit/Hari) */}
+            {/* 3 Kartu Statistik / Data Pendukung */}
             <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-              {LITERACY_STATS.map((item) => {
+              {LITERACY_STATS.map((item, idx) => {
                 const StatIcon = item.icon;
+                const cardStyles = [
+                  {
+                    bg: 'bg-[#FFEDD5] border-[#FB923C]',
+                    badge: 'bg-[#FF4817] text-white',
+                    metric: 'text-[#C2410C]',
+                    iconBox: 'bg-[#FF4817] text-white',
+                  },
+                  {
+                    bg: 'bg-[#DCFCE7] border-[#4ADE80]',
+                    badge: 'bg-[#00D614] text-white',
+                    metric: 'text-[#15803D]',
+                    iconBox: 'bg-[#00D614] text-white',
+                  },
+                  {
+                    bg: 'bg-[#DBEAFE] border-[#60A5FA]',
+                    badge: 'bg-[#1574FF] text-white',
+                    metric: 'text-[#1574FF]',
+                    iconBox: 'bg-[#1574FF] text-white',
+                  },
+                ];
+                const st = cardStyles[idx % cardStyles.length];
+
                 return (
                   <article
                     key={item.id}
-                    className="bg-[#062D2C]/90 border-2 border-[#1FAFAA]/50 rounded-[26px] p-5 flex flex-col justify-between shadow-xl"
+                    className={`${st.bg} border-2 rounded-[26px] p-5 flex flex-col justify-between shadow-md`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-3">
-                        <span
-                          className={`sub-chip px-3 py-1 rounded-full font-extrabold shadow-sm ${
-                            item.id === 'stat-perpusnas'
-                              ? 'bg-[#1FAFAA] text-[#052625]'
-                              : 'bg-[#E07030] text-white'
-                          }`}
-                        >
+                        <span className={`sub-chip px-3 py-1 rounded-full font-extrabold shadow-xs ${st.badge}`}>
                           {item.badge}
                         </span>
-                        <div className="w-10 h-10 rounded-2xl bg-[#FFE9B0] text-[#062D2C] flex items-center justify-center shrink-0 shadow-inner">
+                        <div className={`w-10 h-10 rounded-2xl ${st.iconBox} flex items-center justify-center shrink-0 shadow-sm`}>
                           <StatIcon className="w-5 h-5" />
                         </div>
                       </div>
 
-                      <div className="font-heading font-extrabold text-3xl sm:text-4xl text-[#FFE9B0] tracking-tight">
+                      <div className={`font-heading font-extrabold text-3xl sm:text-4xl ${st.metric} tracking-tight`}>
                         {item.metric}
                       </div>
 
-                      <h3 className="mt-1.5 font-heading font-extrabold text-lg text-white leading-snug">
+                      <h3 className="mt-1.5 font-heading font-extrabold text-lg text-[#1E293B] leading-snug">
                         {item.title}
                       </h3>
 
-                      <p className="sub-help mt-2 text-white/90">
+                      <p className="sub-help mt-2 text-[#334155]">
                         {item.description}
                       </p>
                     </div>
@@ -320,32 +341,38 @@ export default function HomePage() {
             </div>
 
             {/* Panel Pilar Urgensi Peran Orang Tua */}
-            <div className="mt-6 bg-[#1FAFAA] text-[#052625] rounded-[28px] p-5 sm:p-6 border-2 border-[#FFE9B0]/70 shadow-lg">
+            <div className="mt-6 bg-[#E0F2FE] text-[#1E293B] rounded-[28px] p-5 sm:p-6 border-2 border-[#93C5FD] shadow-sm">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                <h3 className="font-heading font-extrabold text-lg sm:text-xl text-[#052625]">
+                <h3 className="font-heading font-extrabold text-lg sm:text-xl text-[#1574FF]">
                   Mengapa Pendampingan Membaca Bersama Orang Tua Sangat Penting?
                 </h3>
-                <span className="sub-chip px-3 py-1 rounded-full bg-[#062D2C] text-[#FFE9B0] self-start sm:self-auto">
+                <span className="sub-chip px-3 py-1 rounded-full bg-[#FFF200] text-[#1E293B] font-extrabold self-start sm:self-auto shadow-xs">
                   3 Pilar Tumbuh Kembang
                 </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
-                {PARENT_ROLE_PILLARS.map((pillar) => {
+                {PARENT_ROLE_PILLARS.map((pillar, idx) => {
                   const PillarIcon = pillar.icon;
+                  const iconBg =
+                    idx === 0
+                      ? 'bg-[#00D614] text-white'
+                      : idx === 1
+                      ? 'bg-[#1574FF] text-white'
+                      : 'bg-[#FF40E9] text-white';
                   return (
                     <div
                       key={pillar.title}
-                      className="bg-[#005E5C] text-white rounded-2xl p-4 border border-[#FFE9B0]/40 flex items-start gap-3 shadow-md"
+                      className="bg-white text-[#1E293B] rounded-2xl p-4 border border-[#BFDBFE] flex items-start gap-3 shadow-sm"
                     >
-                      <div className="w-10 h-10 rounded-xl bg-[#FFE9B0] text-[#062D2C] flex items-center justify-center shrink-0 mt-0.5">
+                      <div className={`w-10 h-10 rounded-xl ${iconBg} flex items-center justify-center shrink-0 mt-0.5 shadow-xs`}>
                         <PillarIcon className="w-5 h-5" />
                       </div>
                       <div>
-                        <h4 className="font-heading font-extrabold text-base text-[#FFE9B0] leading-snug">
+                        <h4 className="font-heading font-extrabold text-base text-[#1E293B] leading-snug">
                           {pillar.title}
                         </h4>
-                        <p className="sub-help mt-1 text-white/90">
+                        <p className="sub-help mt-1 text-[#475569]">
                           {pillar.text}
                         </p>
                       </div>

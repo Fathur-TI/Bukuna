@@ -24,7 +24,7 @@ export default function Logo({ size = 'md', className = '' }) {
       alt="Logo Bukuna"
       decoding="async"
       draggable={false}
-      className={`${heightClass} w-auto object-contain select-none drop-shadow-[0_2px_5px_rgba(0,30,29,0.32)] ${className}`.trim()}
+      className={`${heightClass} w-auto object-contain select-none drop-shadow-[0_0_2px_rgba(255,255,255,0.95)] drop-shadow-[0_2px_5px_rgba(15,23,42,0.22)] ${className}`.trim()}
     />
   );
 }

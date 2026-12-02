@@ -40,13 +40,13 @@ export default function SearchPage() {
   return (
     <div className="bukuna-doodle-bg min-h-screen flex flex-col pb-24 lg:pb-12">
       {/* Bar Pencarian Atas: Berada di luar daftar hasil pencarian */}
-      <header className="sticky top-0 z-30 bg-[#007A78]/95 backdrop-blur-md border-b border-white/10">
+      <header className="sticky top-0 z-30 bg-[#1574FF] border-b-2 border-white/20 shadow-md">
         <div className="max-w-[820px] mx-auto px-4 sm:px-6 py-4 flex items-center gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={() => navigate(-1)}
             aria-label="Kembali"
-            className="w-11 h-11 rounded-full bg-[#005E5C] hover:bg-[#1FAFAA] text-white hover:text-[#052625] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+            className="w-11 h-11 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-6 h-6" />
           </button>
@@ -62,16 +62,16 @@ export default function SearchPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari judul cerita, kategori"
-              rightElement={<Search className="w-5 h-5 text-[#062D2C] pointer-events-none" />}
+              rightElement={<Search className="w-5 h-5 text-[#1574FF] pointer-events-none" />}
             />
           </div>
 
-          {/* Tombol Hapus / Reset Input (⊗ seperti di File 2 Hal 3 kanan) */}
+          {/* Tombol Hapus / Reset Input */}
           <button
             type="button"
             onClick={() => (query ? setQuery('') : navigate('/beranda'))}
             aria-label={query ? 'Bersihkan kata kunci pencarian' : 'Tutup pencarian'}
-            className="w-11 h-11 rounded-full flex items-center justify-center text-white hover:bg-white/15 shrink-0 transition-colors cursor-pointer"
+            className="w-11 h-11 rounded-full flex items-center justify-center text-white hover:bg-white/20 shrink-0 transition-colors cursor-pointer"
           >
             <XCircle className="w-7 h-7 stroke-[2.2]" />
           </button>
@@ -86,10 +86,10 @@ export default function SearchPage() {
               key={cat}
               type="button"
               onClick={() => setQuery(query === cat ? '' : cat)}
-              className={`sub-chip min-h-[38px] px-3.5 py-1.5 rounded-full transition-colors cursor-pointer ${
+              className={`sub-chip min-h-[38px] px-3.5 py-1.5 rounded-full transition-colors cursor-pointer shadow-sm ${
                 query.toLowerCase() === cat.toLowerCase()
-                  ? 'bg-[#E07030] text-white'
-                  : 'bg-[#005E5C] text-[#FFE9B0] hover:bg-[#1FAFAA] hover:text-[#052625]'
+                  ? 'bg-[#00D614] text-white'
+                  : 'bg-[#DBEAFE] text-[#1E293B] hover:bg-[#BFDBFE]'
               }`}
             >
               {cat}
@@ -97,14 +97,14 @@ export default function SearchPage() {
           ))}
         </div>
 
-        <h1 className="font-heading font-extrabold text-xl sm:text-2xl text-[#FFE9B0] mb-4">
+        <h1 className="font-heading font-extrabold text-xl sm:text-2xl text-[#1574FF] mb-4">
           Hasil Pencarian{' '}
-          <span className="sub-label text-white/80">
+          <span className="sub-label text-[#475569]">
             ({searchResults.length} cerita)
           </span>
         </h1>
 
-        {/* Bagian Hasil Pencarian (Hanya bagian ini yang berubah saat mengetik) */}
+        {/* Bagian Hasil Pencarian */}
         <div className="w-full">
           {searchResults.length > 0 ? (
             <div className="flex flex-col gap-3">
@@ -112,12 +112,12 @@ export default function SearchPage() {
                 <Link
                   key={story.id}
                   to={`/cerita/${story.id}`}
-                  className="group flex items-center justify-between gap-4 p-3 sm:p-4 rounded-[22px] bg-[#005E5C]/90 hover:bg-[#1FAFAA] border-2 border-[#1FAFAA]/40 hover:border-[#FFE9B0] shadow-md transition-all"
+                  className="group flex items-center justify-between gap-4 p-3 sm:p-4 rounded-[22px] bg-white hover:bg-[#E0F2FE] border-2 border-[#DBEAFE] hover:border-[#1574FF] shadow-md transition-all"
                 >
                   <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
                     {/* Thumbnail persegi membulat */}
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-[#E07030] p-1 shrink-0 shadow-inner">
-                      <div className="w-full h-full rounded-xl overflow-hidden">
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-[#FF4817] p-1 shrink-0 shadow-sm">
+                      <div className="w-full h-full rounded-xl overflow-hidden bg-white">
                         <StoryIllustration
                           variant={story.cover}
                           showCoverTitle={false}
@@ -127,40 +127,40 @@ export default function SearchPage() {
 
                     {/* Judul & Kategori | Usia */}
                     <div className="min-w-0 text-left">
-                      <h2 className="font-heading font-extrabold text-base sm:text-lg text-white group-hover:text-[#052625] truncate">
+                      <h2 className="font-heading font-extrabold text-base sm:text-lg text-[#1E293B] group-hover:text-[#1574FF] truncate">
                         {story.judul}
                       </h2>
-                      <p className="sub-label mt-0.5 text-[#FFE9B0] group-hover:text-[#052625]/85">
+                      <p className="sub-label mt-0.5 text-[#1574FF] font-bold">
                         {story.kategori} &nbsp;|&nbsp; {story.usia}
                       </p>
-                      <p className="sub-help mt-1 text-white/80 group-hover:text-[#052625]/80 line-clamp-1 hidden sm:block">
+                      <p className="sub-help mt-1 text-[#475569] line-clamp-1 hidden sm:block">
                         {story.sinopsis}
                       </p>
                     </div>
                   </div>
 
-                  {/* Ikon Panah Kanan (▷) sesuai File 1 Hal 5 kanan */}
-                  <div className="w-10 h-10 rounded-full bg-white/10 group-hover:bg-[#052625]/15 flex items-center justify-center shrink-0">
-                    <Play className="w-5 h-5 text-[#FFE9B0] group-hover:text-[#052625]" />
+                  {/* Ikon Panah Kanan */}
+                  <div className="w-10 h-10 rounded-full bg-[#FF4817] text-white group-hover:bg-[#1574FF] flex items-center justify-center shrink-0 shadow-sm transition-colors">
+                    <Play className="w-5 h-5 fill-white" />
                   </div>
                 </Link>
               ))}
             </div>
           ) : (
             /* Empty State "Cerita tidak ditemukan" */
-            <div className="mt-8 bg-[#005E5C]/90 border-2 border-[#1FAFAA]/50 rounded-[30px] p-8 sm:p-10 text-center">
-              <Sparkles className="w-12 h-12 text-[#FFE9B0] mx-auto mb-3" />
-              <h2 className="font-heading font-extrabold text-2xl text-[#FFE9B0]">
+            <div className="mt-8 bg-white border-2 border-[#DBEAFE] rounded-[30px] p-8 sm:p-10 text-center shadow-lg">
+              <Sparkles className="w-12 h-12 text-[#FF4817] mx-auto mb-3" />
+              <h2 className="font-heading font-extrabold text-2xl text-[#1574FF]">
                 Cerita tidak ditemukan
               </h2>
-              <p className="sub-section mt-1.5 text-white/90 max-w-md mx-auto">
+              <p className="sub-section mt-1.5 text-[#475569] max-w-md mx-auto">
                 Maaf, kami tidak menemukan cerita dengan kata kunci{' '}
-                <strong className="text-[#FFE9B0]">"{query}"</strong>. Coba gunakan kata kunci lain seperti "Kucing", "Petualangan", atau "Fantasi".
+                <strong className="text-[#FF4817]">"{query}"</strong>. Coba gunakan kata kunci lain seperti "Kucing", "Petualangan", atau "Fantasi".
               </p>
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="mt-5 min-h-[46px] px-6 py-2.5 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-bold text-sm cursor-pointer"
+                className="mt-5 min-h-[46px] px-6 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-bold text-sm shadow-md cursor-pointer"
               >
                 Tampilkan Semua Cerita
               </button>

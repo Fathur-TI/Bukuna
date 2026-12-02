@@ -1,24 +1,44 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Heart } from 'lucide-react';
+import { Heart, Crown } from 'lucide-react';
 import StoryIllustration from './StoryIllustration';
 import { useBukuna } from '../context/BukunaContext';
 
+const CARD_THEMES = [
+  'bg-[#FF4817] shadow-[0_8px_20px_rgba(255,72,23,0.28)]',
+  'bg-[#FF40E9] shadow-[0_8px_20px_rgba(255,64,233,0.28)]',
+  'bg-[#1574FF] shadow-[0_8px_20px_rgba(21,116,255,0.28)]',
+  'bg-[#00D614] shadow-[0_8px_20px_rgba(0,214,20,0.28)]',
+];
+
+function computeDeterministicColorIndex(idStr) {
+  const str = String(idStr || '');
+  let sum = 0;
+  for (let i = 0; i < str.length; i++) {
+    sum += str.charCodeAt(i);
+  }
+  return sum % CARD_THEMES.length;
+}
+
 /**
- * Kartu Cerita Oranye Terang sesuai persis File 2 (Hal 2 kiri "Beranda"):
- * - Sudut sangat membulat (rounded-[24px])
- * - Warna latar oranye hangat (#E07030)
- * - Ilustrasi sampul persegi di atas
- * - Badge "Buatanku" jika cerita dibuat oleh pengguna (story.sumber === 'pengguna')
- * - Judul tebal warna krem/putih di kiri bawah + tombol hati (Favorit)
- * - Tag kategori & usia di bawah judul
+ * Kartu Cerita Warna-Warni Cerah Bukuna:
+ * - Bergantian: Oranye (#FF4817), Pink (#FF40E9), Biru (#1574FF), Hijau (#00D614)
+ * - Sudut membulat besar (rounded-[26px]), sampul ilustrasi di atas, judul & kategori teks putih di bawah
+ * - Badge "+ Kuis", badge "Buatanku", dan badge mahkota PREMIUM (jika is_premium === true)
  */
-export default function StoryCard({ story, showProgress = false }) {
+export default function StoryCard({ story, showProgress = false, colorIndex = null }) {
   const { isFavorite, toggleFavorite, getStoryProgress, hasQuizForStory } = useBukuna();
   const fav = isFavorite(story.id);
   const progress = getStoryProgress(story.id);
   const isUserStory = story.sumber === 'pengguna';
   const hasQuiz = hasQuizForStory ? hasQuizForStory(story.id) : false;
+  const isPremiumStory = Boolean(story && story.is_premium);
+
+  const resolvedIdx =
+    typeof colorIndex === 'number'
+      ? Math.abs(colorIndex) % CARD_THEMES.length
+      : computeDeterministicColorIndex(story.id);
+  const cardColorClass = CARD_THEMES[resolvedIdx];
 
   const handleFavoriteClick = (e) => {
     e.preventDefault();
@@ -29,10 +49,10 @@ export default function StoryCard({ story, showProgress = false }) {
   return (
     <Link
       to={`/cerita/${story.id}`}
-      className="bukuna-card-hover group block w-full max-w-[290px] bg-[#E07030] rounded-[24px] p-2.5 sm:p-3 shadow-[0_6px_16px_rgba(0,45,44,0.28)] border-2 border-white/15 focus:outline-none"
+      className={`bukuna-card-hover group block w-full max-w-[290px] ${cardColorClass} rounded-[26px] p-2.5 sm:p-3 border-2 border-white/80 focus:outline-none`}
     >
       {/* Sampul Cerita */}
-      <div className="relative aspect-[4/4.3] w-full rounded-[18px] overflow-hidden bg-[#005E5C] shadow-inner">
+      <div className="relative aspect-[4/4.3] w-full rounded-[18px] overflow-hidden bg-white shadow-inner">
         <StoryIllustration
           variant={story.cover}
           title={story.judul}
@@ -44,18 +64,24 @@ export default function StoryCard({ story, showProgress = false }) {
           objectPosition={story.objectPosition || 'center center'}
         />
 
-        {/* Badge "Buatanku" & "+Kuis" */}
-        <div className="absolute top-2 left-2 right-2 z-20 flex items-center justify-between gap-1 pointer-events-none">
-          {isUserStory ? (
-            <span className="sub-chip px-2.5 py-0.5 rounded-full bg-[#062D2C]/90 border border-[#FFE9B0] text-[#FFE9B0] shadow-md">
-              Buatanku
-            </span>
-          ) : (
-            <span />
-          )}
+        {/* Badge Atas: Mahkota PREMIUM, Buatanku, & + Kuis */}
+        <div className="absolute top-2 left-2 right-2 z-20 flex flex-wrap items-center justify-between gap-1 pointer-events-none">
+          <div className="flex flex-wrap items-center gap-1">
+            {isPremiumStory && (
+              <span className="sub-chip px-2.5 py-0.5 rounded-full bg-[#FF40E9] border-2 border-[#FFF200] text-white font-extrabold inline-flex items-center gap-1 shadow-md">
+                <Crown className="w-3 h-3 text-[#FFF200]" />
+                <span>PREMIUM</span>
+              </span>
+            )}
+            {isUserStory && (
+              <span className="sub-chip px-2.5 py-0.5 rounded-full bg-[#1E293B]/90 border border-white/80 text-white shadow-md">
+                Buatanku
+              </span>
+            )}
+          </div>
 
           {hasQuiz && (
-            <span className="sub-chip px-2 py-0.5 rounded-full bg-[#1FAFAA]/95 text-[#052625] border border-[#FFE9B0] shadow-md">
+            <span className="sub-chip px-2.5 py-0.5 rounded-full bg-[#FFF200] text-[#1E293B] border border-white font-extrabold shadow-md">
               🎯 Kuis
             </span>
           )}
@@ -63,7 +89,7 @@ export default function StoryCard({ story, showProgress = false }) {
 
         {/* Badge progres baca jika diminta */}
         {showProgress && progress && (
-          <div className="sub-chip absolute bottom-2 left-2 right-2 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-xs text-[#FFE9B0] flex items-center justify-between">
+          <div className="sub-chip absolute bottom-2 left-2 right-2 px-2.5 py-1 rounded-full bg-[#1E293B]/80 backdrop-blur-xs text-[#FFF200] flex items-center justify-between">
             <span>
               {progress.completed
                 ? '✓ Selesai Dibaca'
@@ -73,13 +99,13 @@ export default function StoryCard({ story, showProgress = false }) {
         )}
       </div>
 
-      {/* Info Bawah Kartu Oranye */}
+      {/* Info Bawah Kartu Cerah (Teks Putih Bersih) */}
       <div className="pt-2.5 px-1 flex items-start justify-between gap-1.5">
         <div className="min-w-0 flex-1">
-          <h3 className="font-heading font-extrabold text-white text-sm sm:text-base leading-snug line-clamp-1 group-hover:text-[#FFE9B0] transition-colors">
+          <h3 className="font-heading font-extrabold text-white text-sm sm:text-base leading-snug line-clamp-1 drop-shadow-xs group-hover:text-[#FFF200] transition-colors">
             {story.judul}
           </h3>
-          <p className="sub-label text-[#FFE9B0] mt-0.5 truncate">
+          <p className="sub-label text-white/95 font-bold mt-0.5 truncate drop-shadow-xs">
             {story.kategori} • {story.usia}
           </p>
         </div>
@@ -92,7 +118,7 @@ export default function StoryCard({ story, showProgress = false }) {
         >
           <Heart
             className={`w-5 h-5 transition-transform ${
-              fav ? 'fill-[#FFE9B0] text-[#FFE9B0] scale-110' : 'text-white/90'
+              fav ? 'fill-[#FFF200] text-[#FFF200] scale-110' : 'text-white'
             }`}
           />
         </button>

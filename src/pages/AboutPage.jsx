@@ -24,22 +24,22 @@ export default function AboutPage() {
       title: 'Cerita Berkualitas',
       desc: 'Dipilih dengan hati untuk anak-anak',
       icon: Award,
-      bg: 'bg-[#E07030]',
-      iconBg: 'bg-[#FFE9B0]',
+      bg: 'bg-[#DCFCE7] border-[#00D614]',
+      iconBg: 'bg-[#00D614] text-white',
     },
     {
       title: 'Mudah Diakses',
       desc: 'Bisa dibaca kapan saja dan dimana saja',
       icon: Smartphone,
-      bg: 'bg-[#1FAFAA]',
-      iconBg: 'bg-[#FFE9B0]',
+      bg: 'bg-[#DBEAFE] border-[#1574FF]',
+      iconBg: 'bg-[#1574FF] text-white',
     },
     {
       title: 'Aman Untuk Anak',
       desc: 'Konten sesuai usia dan ramah anak',
       icon: ShieldCheck,
-      bg: 'bg-[#E07030]',
-      iconBg: 'bg-[#FFE9B0]',
+      bg: 'bg-[#FFEDD5] border-[#FF4817]',
+      iconBg: 'bg-[#FF4817] text-white',
     },
   ];
 
@@ -48,18 +48,16 @@ export default function AboutPage() {
       <Header />
 
       <main className="flex-1 w-full max-w-[960px] mx-auto px-4 sm:px-6 pt-5 pb-10">
-        {/* Banner Atas sesuai File 1 Halaman 5 tengah */}
-        <div className="w-full rounded-[32px] bg-gradient-to-r from-[#005E5C] via-[#1FAFAA]/40 to-[#005E5C] border-2 border-[#1FAFAA]/60 p-5 sm:p-8 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-6 overflow-hidden">
+        {/* Banner Utama Biru #1574FF Memudar Lembut sesuai Referensi */}
+        <div className="w-full rounded-[34px] bg-[#1574FF] border-4 border-white p-5 sm:p-8 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-6 overflow-hidden">
           <div className="max-w-md text-center sm:text-left flex flex-col items-center sm:items-start">
             <Logo size="md" className="mb-3" />
-            <span className="sub-chip inline-block px-3.5 py-1 rounded-full bg-[#E07030] text-white uppercase tracking-wider mb-3">
-              Sahabat Guru TK, SD & Keluarga
+            <span className="sub-chip inline-block px-4 py-1 rounded-full bg-[#FF4817] text-white font-extrabold uppercase tracking-wider mb-3 shadow-sm">
+              SAHABAT GURU TK, SD &amp; KELUARGA
             </span>
-            <ColorfulTitle
-              as="h1"
-              text="Tentang Bukuna"
-              className="font-heading font-extrabold text-3xl sm:text-4xl text-[#FFE9B0] leading-tight"
-            />
+            <h1 className="font-heading font-extrabold text-3xl sm:text-4xl text-white leading-tight drop-shadow-xs">
+              Tentang Bukuna
+            </h1>
             <p className="sub-body mt-3 text-white/95">
               Bukuna adalah platform buku cerita anak digital yang hadir untuk menemani tumbuh kembang si kecil dengan cerita-cerita penuh makna, imajinasi, dan nilai positif.
             </p>
@@ -70,34 +68,33 @@ export default function AboutPage() {
           </div>
         </div>
 
-        {/* 3 Kartu Nilai Utama (3 kolom sejajar seperti pada wireframe File 1 Hal 5 tengah) */}
-        <section aria-label="Keunggulan Bukuna" className="mt-7 grid grid-cols-3 gap-2.5 sm:gap-5">
+        {/* 3 Kartu Keunggulan Sejajar (Cerita Berkualitas, Mudah Diakses, Aman Untuk Anak) */}
+        <section aria-label="Keunggulan Bukuna" className="mt-7 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
           {valueCards.map(({ title, desc, icon: Icon, bg, iconBg }) => (
             <div
               key={title}
-              className={`${bg} rounded-[24px] p-3 sm:p-5 shadow-lg border-2 border-white/25 flex flex-col items-center text-center transition-transform hover:-translate-y-1`}
+              className={`${bg} rounded-[26px] p-5 sm:p-6 shadow-lg border-2 flex flex-col items-center text-center transition-transform hover:-translate-y-1`}
             >
-              {/* Kotak Ilustrasi Ikon Atas Kartu (sesuai File 1 Hal 5 tengah) */}
               <div
-                className={`w-full aspect-square max-w-[110px] rounded-[18px] ${iconBg} flex items-center justify-center mb-3 shadow-inner`}
+                className={`w-20 h-20 rounded-[20px] ${iconBg} flex items-center justify-center mb-3.5 shadow-md`}
               >
-                <Icon className="w-10 h-10 sm:w-12 sm:h-12 text-[#062D2C] stroke-[2.2]" />
+                <Icon className="w-10 h-10 stroke-[2.3]" />
               </div>
 
-              <h2 className="font-heading font-extrabold text-sm sm:text-lg text-white leading-snug">
+              <h2 className="font-heading font-extrabold text-lg sm:text-xl text-[#1E293B] leading-snug">
                 {title}
               </h2>
-              <p className="sub-label mt-1 text-white/95">
+              <p className="sub-label mt-1.5 text-[#334155]">
                 {desc}
               </p>
             </div>
           ))}
         </section>
 
-        {/* Informasi Tambahan untuk Guru & Orang Tua */}
-        <section className="mt-8 bg-[#005E5C]/85 border-2 border-[#1FAFAA]/40 rounded-[28px] p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+        {/* Banner Ajakan "Siap Membacakan Cerita Hari Ini?" dengan Tombol Kuning #FFF200 */}
+        <section className="mt-8 bg-[#1574FF] border-4 border-white rounded-[30px] p-6 sm:p-8 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
           <div>
-            <h2 className="font-heading font-bold text-xl text-[#FFE9B0]">
+            <h2 className="font-heading font-extrabold text-2xl text-white">
               Siap Membacakan Cerita Hari Ini?
             </h2>
             <p className="sub-section text-white/90 mt-1">
@@ -106,7 +103,7 @@ export default function AboutPage() {
           </div>
           <Link
             to="/beranda"
-            className="min-h-[48px] px-6 py-3 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-bold text-sm sm:text-base inline-flex items-center gap-2 shrink-0 shadow-lg"
+            className="min-h-[50px] px-7 py-3 rounded-full bg-[#FFF200] hover:bg-[#FEF08A] text-[#1E293B] font-heading font-extrabold text-sm sm:text-base inline-flex items-center gap-2 shrink-0 shadow-lg border-2 border-white transition-transform hover:scale-[1.02]"
           >
             <BookOpen className="w-5 h-5" />
             <span>Mulai Jelajahi Cerita</span>

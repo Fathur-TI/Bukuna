@@ -97,18 +97,18 @@ export default function ColorShape({
     <div className="space-y-5">
       {/* Kartu Contoh / Target Warna & Bentuk */}
       {target && (
-        <div className="mx-auto max-w-sm bg-[#062D2C]/85 border-2 border-[#1FAFAA]/60 rounded-[26px] p-4 flex items-center justify-center gap-4 shadow-inner">
+        <div className="mx-auto max-w-sm bg-[#F8FAFC] border-2 border-[#DBEAFE] rounded-[26px] p-4 flex items-center justify-center gap-4 shadow-inner">
           <span className="text-4xl sm:text-5xl select-none">{target.emoji || '🎨'}</span>
           <div className="text-left">
-            <span className="block text-xs font-bold text-white/80">Cari yang seperti ini:</span>
-            <span className="font-heading font-extrabold text-lg sm:text-xl text-[#FFE9B0]">
+            <span className="block text-xs font-bold text-[#64748B]">Cari yang seperti ini:</span>
+            <span className="font-heading font-extrabold text-lg sm:text-xl text-[#1574FF]">
               {target.colorName}
             </span>
           </div>
         </div>
       )}
 
-      {/* Pilihan Bentuk & Warna (minimal 96x96px di HP) */}
+      {/* Pilihan Bentuk & Warna */}
       <div
         role="group"
         aria-label="Pilihan warna dan bentuk"
@@ -132,25 +132,25 @@ export default function ColorShape({
                 }
                 onSelectOption(isCorrectOpt, opt.id);
               }}
-              className={`relative min-h-[128px] min-w-[96px] p-4 sm:p-5 rounded-[28px] border-4 flex flex-col items-center justify-center gap-2 shadow-xl transition-all cursor-pointer ${
+              className={`relative min-h-[128px] min-w-[96px] p-4 sm:p-5 rounded-[28px] border-4 flex flex-col items-center justify-center gap-2 shadow-lg transition-all cursor-pointer ${
                 highlightAsSolved
-                  ? 'bg-[#1FAFAA] border-[#FFE9B0] text-[#052625] scale-105 ring-4 ring-[#FFE9B0]'
+                  ? 'bg-[#00D614] border-[#FFF200] text-white scale-105 ring-4 ring-[#00D614]/30'
                   : highlightAsHint
-                  ? 'bg-[#005E5C] border-[#FFE9B0] text-white ring-4 ring-[#FFE9B0] scale-105 bukuna-hint-glow'
+                  ? 'bg-[#1574FF] border-[#FFF200] text-white ring-4 ring-[#FFF200] scale-105 bukuna-hint-glow'
                   : wasTried
-                  ? 'bg-[#062D2C]/50 border-white/15 text-white/50 opacity-40'
-                  : 'bg-[#062D2C]/90 hover:bg-[#062D2C] border-white/30 hover:border-[#FFE9B0] text-white active:scale-95'
+                  ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-55'
+                  : 'bg-[#E0F2FE] hover:bg-[#BFDBFE] border-[#93C5FD] hover:border-[#1574FF] text-[#1E293B] active:scale-95'
               }`}
             >
               {highlightAsHint && (
-                <span className="absolute -top-3 right-3 px-3 py-0.5 rounded-full bg-[#FFE9B0] text-[#052625] text-xs font-extrabold shadow-md inline-flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5" />
+                <span className="absolute -top-3 right-3 px-3 py-0.5 rounded-full bg-[#FFF200] text-[#1E293B] text-xs font-extrabold shadow-md inline-flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-[#FF4817]" />
                   <span>Pilih Ini!</span>
                 </span>
               )}
 
               {highlightAsSolved && (
-                <span className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-[#052625] text-[#FFE9B0] flex items-center justify-center">
+                <span className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white text-[#00D614] flex items-center justify-center shadow">
                   <CheckCircle2 className="w-5 h-5" />
                 </span>
               )}

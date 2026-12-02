@@ -85,7 +85,7 @@ export default function OrderStory({
 
   return (
     <div className="space-y-5">
-      <p className="text-center text-xs sm:text-sm font-extrabold text-[#FFE9B0] bg-[#062D2C]/75 py-2 px-4 rounded-full max-w-lg mx-auto">
+      <p className="text-center text-xs sm:text-sm font-extrabold text-[#1574FF] bg-[#E0F2FE] border border-[#93C5FD] py-2 px-4 rounded-full max-w-lg mx-auto">
         👆 Ketuk 2 kartu (atau tarik kartu) untuk menukar urutan dari <strong>1 → 2 → 3</strong>!
       </p>
 
@@ -112,17 +112,17 @@ export default function OrderStory({
                 }
                 setDragIdx(null);
               }}
-              className={`relative rounded-[28px] p-4 border-4 flex flex-col justify-between transition-all shadow-xl ${
+              className={`relative rounded-[28px] p-4 border-4 flex flex-col justify-between transition-all shadow-lg ${
                 isSolved
-                  ? 'bg-[#1FAFAA] border-[#FFE9B0] text-[#052625]'
+                  ? 'bg-[#00D614] border-[#FFF200] text-white'
                   : isSelected
-                  ? 'bg-[#E07030] border-[#FFE9B0] text-white scale-105 ring-4 ring-[#FFE9B0]'
-                  : 'bg-[#005E5C] border-white/30 text-white'
+                  ? 'bg-[#FF4817] border-[#FFF200] text-white scale-105 ring-4 ring-[#FFF200]'
+                  : 'bg-[#F8FAFC] border-[#DBEAFE] text-[#1E293B]'
               }`}
             >
               {/* Nomor Slot Urutan 1, 2, 3 */}
               <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="w-9 h-9 rounded-full bg-[#FFE9B0] text-[#052625] font-heading font-extrabold text-base flex items-center justify-center shadow">
+                <span className="w-9 h-9 rounded-full bg-[#FFF200] text-[#1E293B] border border-[#FDE047] font-heading font-extrabold text-base flex items-center justify-center shadow">
                   {idx + 1}
                 </span>
 
@@ -130,8 +130,8 @@ export default function OrderStory({
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
                       isInRightSpot
-                        ? 'bg-[#1FAFAA] text-[#052625]'
-                        : 'bg-[#FFE9B0] text-[#052625]'
+                        ? 'bg-[#00D614] text-white'
+                        : 'bg-[#FFF200] text-[#1E293B]'
                     }`}
                   >
                     Seharusnya #{item.correctOrder}
@@ -148,7 +148,7 @@ export default function OrderStory({
                 className="w-full min-h-[104px] py-2 flex flex-col items-center justify-center gap-2 text-center cursor-pointer"
               >
                 {item.gambar ? (
-                  <div className="w-full max-w-[170px] aspect-[4/3] rounded-2xl overflow-hidden border-2 border-white/30 bg-[#062D2C]">
+                  <div className="w-full max-w-[170px] aspect-[4/3] rounded-2xl overflow-hidden border-2 border-[#DBEAFE] bg-white">
                     <StoryIllustration
                       variant={item.gambar}
                       title={item.label}
@@ -167,7 +167,7 @@ export default function OrderStory({
 
               {/* Tombol Bantu Geser Kiri / Kanan untuk layar sentuh */}
               {!isSolved && (
-                <div className="mt-3 pt-2 border-t border-white/15 flex items-center justify-between gap-2">
+                <div className="mt-3 pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2">
                   <button
                     type="button"
                     disabled={idx === 0}
@@ -175,8 +175,8 @@ export default function OrderStory({
                     aria-label={`Geser adegan ${idx + 1} ke kiri`}
                     className={`min-h-[38px] px-3 py-1 rounded-full text-xs font-extrabold inline-flex items-center gap-1 ${
                       idx === 0
-                        ? 'opacity-40 cursor-not-allowed bg-black/20'
-                        : 'bg-[#062D2C] hover:bg-[#1FAFAA] hover:text-[#052625] text-[#FFE9B0] cursor-pointer'
+                        ? 'opacity-40 cursor-not-allowed bg-slate-200 text-slate-500'
+                        : 'bg-[#E0F2FE] hover:bg-[#1574FF] hover:text-white text-[#1574FF] cursor-pointer'
                     }`}
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
@@ -190,8 +190,8 @@ export default function OrderStory({
                     aria-label={`Geser adegan ${idx + 1} ke kanan`}
                     className={`min-h-[38px] px-3 py-1 rounded-full text-xs font-extrabold inline-flex items-center gap-1 ${
                       idx === items.length - 1
-                        ? 'opacity-40 cursor-not-allowed bg-black/20'
-                        : 'bg-[#062D2C] hover:bg-[#1FAFAA] hover:text-[#052625] text-[#FFE9B0] cursor-pointer'
+                        ? 'opacity-40 cursor-not-allowed bg-slate-200 text-slate-500'
+                        : 'bg-[#E0F2FE] hover:bg-[#1574FF] hover:text-white text-[#1574FF] cursor-pointer'
                     }`}
                   >
                     <span>Geser</span>
@@ -210,7 +210,7 @@ export default function OrderStory({
           <button
             type="button"
             onClick={handleCheckOrder}
-            className="min-h-[56px] px-8 py-3 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-lg border-2 border-[#FFE9B0] shadow-lg inline-flex items-center gap-2 transition-all cursor-pointer"
+            className="min-h-[56px] px-8 py-3 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-lg border-2 border-[#FFF200] shadow-lg inline-flex items-center gap-2 transition-all cursor-pointer"
           >
             <CheckCircle2 className="w-6 h-6" />
             <span>Periksa Urutan Cerita!</span>
@@ -220,9 +220,9 @@ export default function OrderStory({
             <button
               type="button"
               onClick={handleAutoArrangeHint}
-              className="min-h-[52px] px-6 py-2.5 rounded-full bg-[#FFE9B0] hover:bg-white text-[#052625] font-heading font-extrabold text-sm sm:text-base shadow-md inline-flex items-center gap-2 transition-all cursor-pointer bukuna-hint-glow"
+              className="min-h-[52px] px-6 py-2.5 rounded-full bg-[#FFF200] hover:bg-[#FCE800] text-[#1E293B] border-2 border-[#FDE047] font-heading font-extrabold text-sm sm:text-base shadow-md inline-flex items-center gap-2 transition-all cursor-pointer bukuna-hint-glow"
             >
-              <Sparkles className="w-5 h-5 text-[#E07030]" />
+              <Sparkles className="w-5 h-5 text-[#FF4817]" />
               <span>Bantu Susun Bersama Rodri</span>
             </button>
           )}

@@ -90,7 +90,7 @@ export default function QuizPlayPage() {
       {/* Header Ringkas Kuis */}
       <header className="w-full max-w-[920px] mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
         <Logo size="sm" />
-        <span className="px-4 py-1.5 rounded-full bg-[#005E5C] border border-[#1FAFAA] text-xs sm:text-sm font-heading font-extrabold text-[#FFE9B0]">
+        <span className="px-4 py-1.5 rounded-full bg-[#FFF200] border-2 border-[#FDE047] text-xs sm:text-sm font-heading font-extrabold text-[#1E293B] shadow-sm">
           🎯 Kuis Interaktif Anak
         </span>
       </header>

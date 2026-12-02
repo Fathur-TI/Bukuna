@@ -21,6 +21,8 @@ import EditStory from './pages/EditStory';
 import QuizHubPage from './pages/QuizHubPage';
 import QuizPlayPage from './pages/QuizPlayPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
+import PricingPage from './pages/PricingPage';
+import PricingModal from './components/PricingModal';
 
 function ToastNotification() {
   const { toastMessage } = useBukuna();
@@ -30,7 +32,7 @@ function ToastNotification() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-[#004A48] border-2 border-[#FFE9B0] text-[#FFE9B0] font-heading font-bold text-sm shadow-2xl flex items-center gap-2"
+      className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-[#1574FF] border-2 border-[#FFF200] text-white font-heading font-bold text-sm shadow-2xl flex items-center gap-2"
     >
       <span>✨</span>
       <span>{toastMessage}</span>
@@ -46,12 +48,12 @@ function DemoModeBanner() {
     <div
       role="status"
       aria-label="Mode demo aktif"
-      className="w-full bg-[#062D2C] border-b border-[#1FAFAA]/40 px-4 py-1.5 text-center text-xs font-heading font-bold text-[#FFE9B0] flex items-center justify-center gap-2 z-40"
+      className="w-full bg-[#E0F2FE] border-b border-[#93C5FD] px-4 py-1.5 text-center text-xs font-heading font-bold text-[#1E293B] flex items-center justify-center gap-2 z-40"
     >
-      <span className="px-2 py-0.5 rounded-full bg-[#E07030] text-white text-[11px] font-extrabold uppercase tracking-wider">
+      <span className="px-2 py-0.5 rounded-full bg-[#FF4817] text-white text-[11px] font-extrabold uppercase tracking-wider">
         Mode demo
       </span>
-      <span className="text-white/90">
+      <span className="text-[#1E293B]">
         Berjalan dengan simulasi akun lokal (tanpa koneksi server Supabase).
       </span>
     </div>
@@ -63,6 +65,7 @@ export default function App() {
     <BukunaProvider>
       <DemoModeBanner />
       <ToastNotification />
+      <PricingModal />
       <Routes>
         {/* 1. Splash Screen */}
         <Route path="/" element={<SplashPage />} />
@@ -114,6 +117,9 @@ export default function App() {
 
         {/* 14. Dashboard Admin Terintegrasi (Protected Route role === 'ADMIN') */}
         <Route path="/admin" element={<AdminDashboardPage />} />
+
+        {/* 15. Paket Keanggotaan Bukuna Premium */}
+        <Route path="/paket" element={<PricingPage />} />
 
         {/* Fallback ke Beranda */}
         <Route path="*" element={<Navigate to="/beranda" replace />} />

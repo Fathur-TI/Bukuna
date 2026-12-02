@@ -26,15 +26,15 @@ export default function StarProgress({ total = 4, currentIndex = 0, isCurrentSol
             key={idx}
             className={`w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all border-2 ${
               isCompleted
-                ? 'bg-[#E07030] border-[#FFE9B0] text-[#FFE9B0] scale-105 shadow-md'
+                ? 'bg-[#00D614] border-[#00BA12] text-white scale-105 shadow-md'
                 : isActive
-                ? 'bg-[#FFE9B0] border-[#E07030] text-[#E07030] scale-110 shadow-lg'
-                : 'bg-[#062D2C]/70 border-white/25 text-white/45'
+                ? 'bg-[#FFF200] border-[#FF4817] text-[#FF4817] scale-110 shadow-lg'
+                : 'bg-[#E0F2FE] border-[#93C5FD] text-[#93C5FD]'
             }`}
           >
             <Star
               className={`w-5 h-5 sm:w-6 sm:h-6 ${
-                isCompleted ? 'fill-[#FFE9B0] text-[#FFE9B0]' : isActive ? 'fill-[#E07030] text-[#E07030]' : ''
+                isCompleted ? 'fill-white text-white' : isActive ? 'fill-[#FF4817] text-[#FF4817]' : ''
               }`}
             />
           </div>

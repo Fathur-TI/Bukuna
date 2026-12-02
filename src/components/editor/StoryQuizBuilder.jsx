@@ -307,20 +307,20 @@ export default function StoryQuizBuilder({
   return (
     <section
       aria-label="Pembuat Kuis Interaktif dari Cerita Ini"
-      className="bg-[#005E5C]/95 border-4 border-[#FFE9B0]/70 rounded-[30px] p-5 sm:p-7 shadow-2xl"
+      className="bg-white border-2 border-[#DBEAFE] rounded-[30px] p-5 sm:p-7 shadow-xl text-[#1E293B]"
     >
       {/* Header Bagian Kuis Cerita */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <div className="sub-chip inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E07030] text-white uppercase tracking-wider mb-1.5">
+          <div className="sub-chip inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FF4817] text-white uppercase tracking-wider mb-1.5">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Integrasi Kuis Interaktif Anak</span>
           </div>
-          <h3 className="font-heading font-extrabold text-2xl sm:text-3xl text-[#FFE9B0]">
+          <h3 className="font-heading font-extrabold text-2xl sm:text-3xl text-[#1574FF]">
             🎯 Kuis Interaktif dari Cerita Ini
           </h3>
-          <p className="sub-section text-white/90 mt-1">
-            Buat otomatis 2–3 soal bergambar & bersuara dari halaman ceritamu.
+          <p className="sub-section text-[#475569] mt-1">
+            Buat otomatis 2–3 soal bergambar &amp; bersuara dari halaman ceritamu.
             Ibu/Bapak Guru bisa mengedit soal dan pilihan jawaban sebelum
             disimpan!
           </p>
@@ -331,9 +331,9 @@ export default function StoryQuizBuilder({
             <button
               type="button"
               onClick={handleGenerateAutoQuiz}
-              className="min-h-[52px] px-6 py-3 rounded-full bg-[#FFE9B0] hover:bg-white text-[#052625] border-4 border-[#E07030] font-heading font-extrabold text-sm sm:text-base shadow-xl inline-flex items-center gap-2.5 transition-all cursor-pointer"
+              className="min-h-[52px] px-6 py-3 rounded-full bg-[#FFF200] hover:bg-[#FCE800] text-[#1E293B] border-4 border-[#00D614] font-heading font-extrabold text-sm sm:text-base shadow-xl inline-flex items-center gap-2.5 transition-all cursor-pointer"
             >
-              <Sparkles className="w-5 h-5 text-[#E07030]" />
+              <Sparkles className="w-5 h-5 text-[#FF4817]" />
               <span>Buat Kuis dari Cerita Ini</span>
             </button>
           ) : (
@@ -341,7 +341,7 @@ export default function StoryQuizBuilder({
               <button
                 type="button"
                 onClick={handleGenerateAutoQuiz}
-                className="min-h-[44px] px-4 py-2 rounded-full bg-[#1FAFAA] hover:bg-[#159A95] text-[#052625] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" />
                 <span>Buat Ulang Otomatis</span>
@@ -350,7 +350,7 @@ export default function StoryQuizBuilder({
               <button
                 type="button"
                 onClick={handleRemoveQuiz}
-                className="min-h-[44px] px-4 py-2 rounded-full bg-red-500/20 hover:bg-red-500/35 border border-red-300 text-red-200 font-heading font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-full bg-[#FEE2E2] hover:bg-[#FECACA] border border-[#FCA5A5] text-[#B91C1C] font-heading font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-all cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
                 <span>Hapus Kuis</span>
@@ -362,11 +362,11 @@ export default function StoryQuizBuilder({
 
       {/* Jika belum ada kuis, tampilkan kartu ajakan ramah */}
       {!hasQuiz ? (
-        <div className="mt-5 rounded-[24px] bg-[#062D2C]/75 border-2 border-dashed border-[#1FAFAA]/60 p-6 text-center">
-          <p className="text-sm sm:text-base font-bold text-[#FFE9B0]">
+        <div className="mt-5 rounded-[24px] bg-[#E0F2FE] border-2 border-dashed border-[#93C5FD] p-6 text-center">
+          <p className="text-sm sm:text-base font-bold text-[#1574FF]">
             Cerita ini belum memiliki kuis interaktif.
           </p>
-          <p className="mt-1 text-xs sm:text-sm font-semibold text-white/85 max-w-xl mx-auto">
+          <p className="mt-1 text-xs sm:text-sm font-semibold text-[#334155] max-w-xl mx-auto">
             Klik tombol <strong>&ldquo;Buat Kuis dari Cerita Ini&rdquo;</strong>{' '}
             di atas agar BUKUNA menyusun soal Pilih Gambar dan Urutkan Kejadian
             secara otomatis dari gambar halaman ceritamu!
@@ -375,11 +375,11 @@ export default function StoryQuizBuilder({
       ) : (
         <div className="mt-6 space-y-6">
           {/* Bar Info Jumlah Soal & Tambah Soal */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-[#062D2C]/80 border border-[#1FAFAA]/50 rounded-2xl px-4 py-3">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-[#FFE9B0]">
-              <CheckCircle2 className="w-4 h-4 text-[#1FAFAA]" />
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-[#E0F2FE] border border-[#93C5FD] rounded-2xl px-4 py-3">
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-[#1574FF]">
+              <CheckCircle2 className="w-4 h-4 text-[#00D614]" />
               <span>
-                {quiz.questions.length} Soal Aktif (Tersimpan bersama cerita &
+                {quiz.questions.length} Soal Aktif (Tersimpan bersama cerita &amp;
                 ikut diekspor ke .json)
               </span>
             </div>
@@ -388,7 +388,7 @@ export default function StoryQuizBuilder({
               <button
                 type="button"
                 onClick={handleAddPickImageQuestion}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>+ Soal Pilih Gambar</span>
@@ -397,7 +397,7 @@ export default function StoryQuizBuilder({
               <button
                 type="button"
                 onClick={handleAddOrderQuestion}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#1FAFAA] hover:bg-[#159A95] text-[#052625] font-heading font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[#00D614] hover:bg-[#00BA12] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>+ Soal Urutkan Kejadian</span>
@@ -413,15 +413,15 @@ export default function StoryQuizBuilder({
               return (
                 <div
                   key={question.id || `quiz-q-${qIdx}`}
-                  className="bg-[#062D2C]/90 border-2 border-[#1FAFAA]/60 rounded-[26px] p-4 sm:p-6 space-y-4 shadow-lg"
+                  className="bg-[#F8FAFC] border-2 border-[#DBEAFE] rounded-[26px] p-4 sm:p-6 space-y-4 shadow-sm"
                 >
                   {/* Baris Atas Kartu Soal */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/15">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
                     <div className="flex items-center gap-2">
-                      <span className="px-3 py-1 rounded-full bg-[#FFE9B0] text-[#052625] font-heading font-extrabold text-xs sm:text-sm">
+                      <span className="px-3 py-1 rounded-full bg-[#FFF200] text-[#1E293B] border border-[#FDE047] font-heading font-extrabold text-xs sm:text-sm">
                         Soal {qIdx + 1}
                       </span>
-                      <span className="px-3 py-1 rounded-full bg-[#005E5C] text-[#FFE9B0] font-bold text-xs inline-flex items-center gap-1.5 border border-[#1FAFAA]/40">
+                      <span className="px-3 py-1 rounded-full bg-[#E0F2FE] text-[#1574FF] font-bold text-xs inline-flex items-center gap-1.5 border border-[#93C5FD]">
                         {isOrderType ? (
                           <>
                             <ListOrdered className="w-3.5 h-3.5" />
@@ -440,7 +440,7 @@ export default function StoryQuizBuilder({
                       type="button"
                       onClick={() => handleDeleteQuestion(qIdx)}
                       aria-label={`Hapus Soal ${qIdx + 1}`}
-                      className="min-h-[36px] px-3 py-1 rounded-full bg-red-500/20 hover:bg-red-500/35 text-red-200 font-bold text-xs inline-flex items-center gap-1 cursor-pointer"
+                      className="min-h-[36px] px-3 py-1 rounded-full bg-[#FEE2E2] hover:bg-[#FECACA] text-[#B91C1C] font-bold text-xs inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Hapus Soal</span>
@@ -484,7 +484,7 @@ export default function StoryQuizBuilder({
                   {/* Editor Pilihan untuk Tipe Pilih Gambar */}
                   {!isOrderType && Array.isArray(question.options) && (
                     <div className="space-y-3 pt-1">
-                      <p className="text-xs font-extrabold uppercase tracking-wider text-[#1FAFAA]">
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-[#1574FF]">
                         Pilihan Gambar Jawaban (Klik &ldquo;Jawaban Benar&rdquo;
                         untuk memilih kunci jawaban):
                       </p>
@@ -497,13 +497,13 @@ export default function StoryQuizBuilder({
                               key={opt.id || `opt-${qIdx}-${oIdx}`}
                               className={`rounded-2xl p-3.5 border-2 flex flex-col justify-between gap-3 ${
                                 isCorrect
-                                  ? 'bg-[#005E5C] border-[#FFE9B0] ring-2 ring-[#FFE9B0]/60'
-                                  : 'bg-[#004A48]/80 border-white/20'
+                                  ? 'bg-[#F0FDF4] border-[#00D614] ring-2 ring-[#00D614]/30'
+                                  : 'bg-white border-slate-200'
                               }`}
                             >
                               <div className="space-y-2.5">
                                 {/* Pratinjau Gambar Pilihan */}
-                                <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden border border-white/30 bg-[#062D2C]">
+                                <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden border border-[#DBEAFE] bg-[#E0F2FE]">
                                   <StoryIllustration
                                     variant={opt.gambar || coverImage}
                                     title={opt.label}
@@ -514,8 +514,8 @@ export default function StoryQuizBuilder({
                                   <span
                                     className={`absolute top-2 left-2 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
                                       isCorrect
-                                        ? 'bg-[#FFE9B0] text-[#052625]'
-                                        : 'bg-black/60 text-white'
+                                        ? 'bg-[#00D614] text-white'
+                                        : 'bg-white/90 text-[#1E293B]'
                                     }`}
                                   >
                                     Pilihan {oIdx + 1}
@@ -526,7 +526,7 @@ export default function StoryQuizBuilder({
                                 <div>
                                   <label
                                     htmlFor={`quiz-opt-img-${qIdx}-${oIdx}`}
-                                    className="block text-[11px] font-bold text-[#FFE9B0] mb-1 pl-1"
+                                    className="block text-[11px] font-bold text-[#1E293B] mb-1 pl-1"
                                   >
                                     Sumber Gambar:
                                   </label>
@@ -545,7 +545,7 @@ export default function StoryQuizBuilder({
                                         ),
                                       }));
                                     }}
-                                    className="w-full min-h-[38px] rounded-xl bg-[#062D2C] text-white border border-[#1FAFAA]/60 px-2.5 py-1.5 text-xs font-bold focus:outline-none focus:border-[#FFE9B0]"
+                                    className="w-full min-h-[38px] rounded-xl bg-white text-[#1E293B] border border-slate-200 px-2.5 py-1.5 text-xs font-bold focus:outline-none focus:border-[#1574FF]"
                                   >
                                     {availableImageChoices.map((choice, cIdx) => (
                                       <option
@@ -593,8 +593,8 @@ export default function StoryQuizBuilder({
                                 }}
                                 className={`min-h-[40px] w-full px-3 py-1.5 rounded-full font-heading font-extrabold text-xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                                   isCorrect
-                                    ? 'bg-[#1FAFAA] text-[#052625] shadow-md'
-                                    : 'bg-white/10 hover:bg-white/20 text-white/85'
+                                    ? 'bg-[#00D614] text-white shadow-md'
+                                    : 'bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#1E293B]'
                                 }`}
                               >
                                 <CheckCircle2 className="w-4 h-4" />
@@ -614,7 +614,7 @@ export default function StoryQuizBuilder({
                   {/* Editor Urutan Adegan untuk Tipe Urutkan Kejadian */}
                   {isOrderType && Array.isArray(question.sequence) && (
                     <div className="space-y-3 pt-1">
-                      <p className="text-xs font-extrabold uppercase tracking-wider text-[#1FAFAA]">
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-[#1574FF]">
                         Urutan 3 Gambar Kejadian yang Benar (1 → 2 → 3):
                       </p>
 
@@ -622,9 +622,9 @@ export default function StoryQuizBuilder({
                         {question.sequence.map((seq, sIdx) => (
                           <div
                             key={seq.id || `seq-${qIdx}-${sIdx}`}
-                            className="rounded-2xl p-3.5 bg-[#005E5C] border-2 border-[#1FAFAA]/50 space-y-2.5"
+                            className="rounded-2xl p-3.5 bg-white border-2 border-[#DBEAFE] space-y-2.5"
                           >
-                            <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden border border-white/30 bg-[#062D2C]">
+                            <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden border border-[#DBEAFE] bg-[#E0F2FE]">
                               <StoryIllustration
                                 variant={seq.gambar || coverImage}
                                 title={seq.label}
@@ -632,7 +632,7 @@ export default function StoryQuizBuilder({
                                 showCoverTitle={false}
                                 className="w-full h-full"
                               />
-                              <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-[#FFE9B0] text-[#052625] text-xs font-extrabold">
+                              <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-[#FFF200] text-[#1E293B] border border-[#FDE047] text-xs font-extrabold">
                                 Urutan #{sIdx + 1}
                               </span>
                             </div>
@@ -640,7 +640,7 @@ export default function StoryQuizBuilder({
                             <div>
                               <label
                                 htmlFor={`quiz-seq-img-${qIdx}-${sIdx}`}
-                                className="block text-[11px] font-bold text-[#FFE9B0] mb-1 pl-1"
+                                className="block text-[11px] font-bold text-[#1E293B] mb-1 pl-1"
                               >
                                 Gambar Adegan #{sIdx + 1}:
                               </label>
@@ -659,7 +659,7 @@ export default function StoryQuizBuilder({
                                     ),
                                   }));
                                 }}
-                                className="w-full min-h-[38px] rounded-xl bg-[#062D2C] text-white border border-[#1FAFAA]/60 px-2.5 py-1.5 text-xs font-bold focus:outline-none focus:border-[#FFE9B0]"
+                                className="w-full min-h-[38px] rounded-xl bg-white text-[#1E293B] border border-slate-200 px-2.5 py-1.5 text-xs font-bold focus:outline-none focus:border-[#1574FF]"
                               >
                                 {availableImageChoices.map((choice, cIdx) => (
                                   <option

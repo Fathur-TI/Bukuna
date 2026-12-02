@@ -10,11 +10,13 @@ ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 MODULE_ORDER = [
     "src/lib/supabaseClient.js",
+    "src/utils/planTier.js",
     "src/services/authService.js",
     "src/services/commentService.js",
     "src/data/stories.js",
     "src/data/quizzes.js",
     "src/services/storyStorage.js",
+    "src/utils/printStoryKit.js",
     "src/services/adminService.js",
     "src/utils/imageCompress.js",
     "src/hooks/useDebounce.js",
@@ -24,6 +26,8 @@ MODULE_ORDER = [
     "src/context/BukunaContext.jsx",
     "src/components/Logo.jsx",
     "src/components/ColorfulTitle.jsx",
+    "src/components/PricingPlansView.jsx",
+    "src/components/PricingModal.jsx",
     "src/components/CatAvatar.jsx",
     "src/components/HeroIllustration.jsx",
     "src/components/StoryIllustration.jsx",
@@ -71,6 +75,7 @@ MODULE_ORDER = [
     "src/pages/AboutPage.jsx",
     "src/pages/SearchPage.jsx",
     "src/pages/AdminDashboardPage.jsx",
+    "src/pages/PricingPage.jsx",
     "src/App.jsx",
 ]
 
@@ -962,11 +967,21 @@ const ArrowRight = createIcon(<><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /><
 const RefreshCw = createIcon(<><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></>);
 const ImageIcon = createIcon(<><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></>);
 const ListOrdered = createIcon(<><line x1="10" x2="21" y1="6" y2="6" /><line x1="10" x2="21" y1="12" y2="12" /><line x1="10" x2="21" y1="18" y2="18" /><path d="M4 6h1v4" /><path d="M4 10h2" /><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" /></>);
+const Crown = createIcon(<><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" /><path d="M5 21h14" /></>);
+const Pause = createIcon(<><rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" /></>);
+const Square = createIcon(<rect x="4" y="4" width="16" height="16" rx="2" />);
+const Maximize2 = createIcon(<><polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" x2="14" y1="3" y2="10" /><line x1="3" x2="10" y1="21" y2="14" /></>);
+const Minimize2 = createIcon(<><polyline points="4 14 10 14 10 20" /><polyline points="20 10 14 10 14 4" /><line x1="14" x2="21" y1="10" y2="3" /><line x1="3" x2="10" y1="21" y2="14" /></>);
+const Printer = createIcon(<><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></>);
+const FileText = createIcon(<><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><line x1="16" x2="8" y1="13" y2="13" /><line x1="16" x2="8" y1="17" y2="17" /><line x1="10" x2="8" y1="9" y2="9" /></>);
+const GraduationCap = createIcon(<><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" /><path d="M22 10v6" /><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" /></>);
+const FolderPlus = createIcon(<><path d="M12 10v6" /><path d="M9 13h6" /><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></>);
+const FolderHeart = createIcon(<><path d="M11 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v1.5" /><path d="M13.9 17.45c-1.2-1.2-1.14-2.8-.2-3.73a2.43 2.43 0 0 1 3.44 0l.36.34.34-.34a2.43 2.43 0 0 1 3.45-.01c.95.95 1 2.53-.2 3.74L17.5 21Z" /></>);
 """
 
 OFFLINE_TAILWIND_CSS = r"""
-*, ::before, ::after { box-sizing: border-box; border-width: 0; border-style: solid; border-color: rgba(255,255,255,0.2); }
-html, body { margin: 0; padding: 0; background-color: #007A78; color: #FFFFFF; font-family: var(--font-heading); font-weight: 500; line-height: 1.55; -webkit-font-smoothing: antialiased; overflow-x: hidden; max-width: 100vw; }
+*, ::before, ::after { box-sizing: border-box; border-width: 0; border-style: solid; border-color: #E2E8F0; }
+html, body { margin: 0; padding: 0; background-color: #FFFDF5; color: #1E293B; font-family: var(--font-heading); font-weight: 500; line-height: 1.55; -webkit-font-smoothing: antialiased; overflow-x: hidden; max-width: 100vw; }
 h1, h2, h3, h4, .font-heading { font-family: var(--font-heading); margin: 0; }
 p { margin: 0; }
 a { color: inherit; text-decoration: none; }
@@ -1610,7 +1625,7 @@ def build_standalone_html():
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Bukuna - Platform buku cerita anak digital yang penuh nilai, imajinasi, dan petualangan untuk guru TK/SD dan anak-anak." />
-    <meta name="theme-color" content="#007A78" />
+    <meta name="theme-color" content="#1574FF" />
     <meta property="og:title" content="Bukuna - Cerita Seru Untuk Dunia Kecilnya" />
     <meta property="og:description" content="Platform buku cerita anak digital yang penuh nilai, imajinasi, dan petualangan untuk guru TK/SD dan anak-anak." />
     <meta property="og:image" content="/assets/logo-bukuna.png" />
@@ -1627,7 +1642,7 @@ def build_standalone_html():
 {clean_css}
     </style>
   </head>
-  <body class="bg-[#007A78] text-white antialiased overflow-x-hidden">
+  <body class="bg-[#FFFDF5] text-[#1E293B] antialiased overflow-x-hidden">
     <div id="root"></div>
     <script>
 {compiled_js}

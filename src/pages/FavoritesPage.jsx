@@ -30,9 +30,9 @@ export default function FavoritesPage() {
             <ColorfulTitle
               as="h1"
               text="Cerita Favorit"
-              className="font-heading font-extrabold text-2xl sm:text-3xl text-[#FFE9B0]"
+              className="font-heading font-extrabold text-2xl sm:text-3xl text-[#1574FF]"
             />
-            <p className="sub-section text-white/90 mt-0.5">
+            <p className="sub-section text-[#475569] mt-0.5">
               {favoriteStories.length > 0
                 ? `${favoriteStories.length} cerita pilihan yang paling kamu sukai`
                 : 'Simpan cerita kesukaanmu agar mudah dibaca kembali'}
@@ -42,24 +42,29 @@ export default function FavoritesPage() {
 
         {favoriteStories.length > 0 ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-            {favoriteStories.map((story) => (
-              <StoryCard key={story.id} story={story} showProgress={true} />
+            {favoriteStories.map((story, idx) => (
+              <StoryCard
+                key={story.id}
+                story={story}
+                colorIndex={idx}
+                showProgress={true}
+              />
             ))}
           </div>
         ) : (
-          <div className="mt-8 bg-[#005E5C]/90 border-2 border-[#1FAFAA]/50 rounded-[32px] p-8 sm:p-12 text-center max-w-lg mx-auto shadow-xl">
-            <div className="w-20 h-20 rounded-full bg-[#E07030]/20 border-2 border-[#E07030] flex items-center justify-center mx-auto mb-4">
-              <Heart className="w-10 h-10 text-[#FFE9B0]" />
+          <div className="mt-8 bg-white border-2 border-[#DBEAFE] rounded-[32px] p-8 sm:p-12 text-center max-w-lg mx-auto shadow-lg">
+            <div className="w-20 h-20 rounded-full bg-[#FDF2F8] border-2 border-[#FF40E9] flex items-center justify-center mx-auto mb-4">
+              <Heart className="w-10 h-10 text-[#FF40E9] fill-[#FF40E9]" />
             </div>
-            <h2 className="font-heading text-2xl font-extrabold text-[#FFE9B0]">
+            <h2 className="font-heading text-2xl font-extrabold text-[#1574FF]">
               Belum Ada Cerita Favorit
             </h2>
-            <p className="sub-section mt-2 text-white/90">
+            <p className="sub-section mt-2 text-[#475569]">
               Ketuk ikon hati pada kartu cerita atau di halaman detail cerita untuk menambahkan buku cerita kesukaanmu ke sini!
             </p>
             <Link
               to="/beranda"
-              className="mt-6 inline-flex items-center justify-center gap-2 min-h-[48px] px-7 py-3 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-bold text-base shadow-lg transition-all"
+              className="mt-6 inline-flex items-center justify-center gap-2 min-h-[48px] px-7 py-3 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-bold text-base shadow-lg transition-all"
             >
               <BookOpen className="w-5 h-5" />
               <span>Jelajahi Pilihan Cerita</span>

@@ -22,9 +22,9 @@ export default function PickImage({
     <div className="space-y-5">
       {/* Ilustrasi / Media Pendukung Soal jika ada */}
       {question.media && (
-        <div className="mx-auto max-w-sm bg-[#062D2C]/80 border-2 border-[#1FAFAA]/60 rounded-[26px] p-4 flex flex-col items-center justify-center text-center shadow-inner">
+        <div className="mx-auto max-w-sm bg-[#F8FAFC] border-2 border-[#DBEAFE] rounded-[26px] p-4 flex flex-col items-center justify-center text-center shadow-inner">
           {question.media.gambar ? (
-            <div className="w-40 h-32 rounded-2xl overflow-hidden border-2 border-[#FFE9B0]/60 mb-2">
+            <div className="w-40 h-32 rounded-2xl overflow-hidden border-2 border-[#1574FF]/40 mb-2 bg-[#E0F2FE]">
               <StoryIllustration
                 variant={question.media.gambar}
                 title={question.media.label || ''}
@@ -43,14 +43,14 @@ export default function PickImage({
             </div>
           )}
           {question.media.label && (
-            <span className="text-xs sm:text-sm font-extrabold text-[#FFE9B0]">
+            <span className="text-xs sm:text-sm font-extrabold text-[#1574FF]">
               {question.media.label}
             </span>
           )}
         </div>
       )}
 
-      {/* Grid Pilihan Gambar Besar (minimal 96x96px di HP, jarak lega) */}
+      {/* Grid Pilihan Gambar Besar */}
       <div
         role="group"
         aria-label="Pilihan gambar jawaban"
@@ -80,34 +80,34 @@ export default function PickImage({
                 }
                 onSelectOption(isCorrectOpt, opt.id);
               }}
-              className={`relative min-h-[124px] min-w-[96px] p-4 sm:p-5 rounded-[28px] border-4 flex flex-col items-center justify-center gap-2.5 text-center transition-all shadow-xl cursor-pointer ${
+              className={`relative min-h-[124px] min-w-[96px] p-4 sm:p-5 rounded-[28px] border-4 flex flex-col items-center justify-center gap-2.5 text-center transition-all shadow-lg cursor-pointer ${
                 highlightAsSolved
-                  ? 'bg-[#1FAFAA] border-[#FFE9B0] text-[#052625] scale-105 ring-4 ring-[#FFE9B0]'
+                  ? 'bg-[#00D614] border-[#FFF200] text-white scale-105 ring-4 ring-[#00D614]/30'
                   : highlightAsHint
-                  ? 'bg-[#E07030] border-[#FFE9B0] text-white ring-4 ring-[#FFE9B0] scale-105 bukuna-hint-glow'
+                  ? 'bg-[#FF4817] border-[#FFF200] text-white ring-4 ring-[#FFF200] scale-105 bukuna-hint-glow'
                   : wasTried
-                  ? 'bg-[#062D2C]/50 border-white/15 text-white/60 opacity-40'
-                  : 'bg-[#E07030] hover:bg-[#C95B1E] border-white/30 hover:border-[#FFE9B0] text-white active:scale-95'
+                  ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-55'
+                  : 'bg-[#FF4817] hover:bg-[#E0390E] border-white hover:border-[#FFF200] text-white active:scale-95'
               }`}
             >
-              {/* Lencana Petunjuk jika sudah 2x mencoba */}
+              {/* Lencana Petunjuk */}
               {highlightAsHint && (
-                <span className="absolute -top-3 right-3 px-3 py-0.5 rounded-full bg-[#FFE9B0] text-[#052625] text-xs font-extrabold shadow-md inline-flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5" />
+                <span className="absolute -top-3 right-3 px-3 py-0.5 rounded-full bg-[#FFF200] text-[#1E293B] border border-[#FDE047] text-xs font-extrabold shadow-md inline-flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-[#FF4817]" />
                   <span>Pilih Ini!</span>
                 </span>
               )}
 
               {/* Lencana Benar */}
               {highlightAsSolved && (
-                <span className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-[#052625] text-[#FFE9B0] flex items-center justify-center shadow-md">
+                <span className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white text-[#00D614] flex items-center justify-center shadow-md">
                   <CheckCircle2 className="w-5 h-5" />
                 </span>
               )}
 
               {/* Gambar atau Emoji Besar */}
               {opt.gambar ? (
-                <div className="w-full max-w-[160px] aspect-[4/3.2] rounded-2xl overflow-hidden border-2 border-white/30 bg-[#005E5C]">
+                <div className="w-full max-w-[160px] aspect-[4/3.2] rounded-2xl overflow-hidden border-2 border-white/60 bg-white">
                   <StoryIllustration
                     variant={opt.gambar}
                     title={opt.label}

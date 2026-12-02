@@ -31,11 +31,17 @@ import {
   sendPasswordReset,
   updateUserPassword,
   subscribeAuthChanges,
+  setDemoUserPlanTier,
 } from '../services/authService';
 import {
   fetchCatalogStories,
   isUserAdmin,
 } from '../services/adminService';
+import {
+  PLAN_TIERS,
+  FREE_CUSTOM_STORY_LIMIT,
+  getEffectivePlanInfo,
+} from '../utils/planTier';
 
 const BukunaContext = createContext(null);
 
@@ -154,7 +160,7 @@ export function BukunaProvider({ children }) {
   const [allSupabaseStories, setAllSupabaseStories] = useState(() => getMyStories());
 
   // Filter `myStories` untuk halaman "Cerita Saya" (/cerita-saya):
-  // Jika user login di Supabase, tampilkan cerita yang dibuat oleh user tersebut (atau semua cerita pengguna di Mode Demo)
+  // Jika user login di Supabase, tampilkan cerita yang dibuat oleh user tersebut (`created_by` / `user_id`)
   const myStories = useMemo(() => {
     if (isDemoMode) {
       return allSupabaseStories;
@@ -163,9 +169,57 @@ export function BukunaProvider({ children }) {
       return [];
     }
     return allSupabaseStories.filter(
-      (s) => s && (String(s.user_id) === String(user.id) || !s.user_id)
+      (s) =>
+        s &&
+        (String(s.created_by || '') === String(user.id) ||
+          String(s.user_id || '') === String(user.id))
     );
   }, [allSupabaseStories, user, isDemoMode]);
+
+  // Informasi Paket Keanggotaan Aktif (`FREE`, `PREMIUM_GENERAL`, `PREMIUM_GURU`, atau `ADMIN`)
+  const effectivePlan = useMemo(() => getEffectivePlanInfo(user), [user]);
+  const userCreatedStoriesCount = myStories.length;
+  const canCreateCustomStory =
+    effectivePlan.hasPremiumGeneral ||
+    userCreatedStoriesCount < FREE_CUSTOM_STORY_LIMIT;
+
+  // State Modal Paket Langganan ("Bukuna Premium")
+  const [pricingModalOpen, setPricingModalOpen] = useState(false);
+  const [pricingModalReason, setPricingModalReason] = useState('');
+
+  const openPricingModal = useCallback((reason = '') => {
+    setPricingModalReason(typeof reason === 'string' ? reason : '');
+    setPricingModalOpen(true);
+  }, []);
+
+  const closePricingModal = useCallback(() => {
+    setPricingModalOpen(false);
+    setPricingModalReason('');
+  }, []);
+
+  const refreshUserProfile = useCallback(async () => {
+    const res = await getCurrentSessionUser();
+    if (res && res.user) {
+      setUser(res.user);
+    }
+    return res && res.user ? res.user : null;
+  }, []);
+
+  const switchDemoPlanTier = useCallback(
+    (nextTier) => {
+      if (!isDemoMode) return false;
+      const updated = setDemoUserPlanTier(nextTier);
+      if (updated) {
+        setUser(updated);
+        const info = getEffectivePlanInfo(updated);
+        setPricingModalOpen(false);
+        setPricingModalReason('');
+        return info;
+      }
+      return false;
+    },
+    [isDemoMode]
+  );
 
   const [favorites, setFavorites] = useState(() => {
     if (isAuthInDemoMode()) {
@@ -379,7 +433,7 @@ export function BukunaProvider({ children }) {
 
   // Preload cerita dari Supabase saat aplikasi dimuat & sinkronkan perubahan storyStorage
   useEffect(() => {
-    preloadAllStoryImages().catch(() => {});
+    preloadAllStoryImages().catch(() => { });
     const unsubscribe = subscribeStoryStorage(() => {
       setAllSupabaseStories(getMyStories());
     });
@@ -479,23 +533,53 @@ export function BukunaProvider({ children }) {
 
   const createUserStory = useCallback(
     async (storyData) => {
+      const alreadyExists =
+        storyData &&
+        storyData.id &&
+        myStories.some((s) => s && s.id === storyData.id);
+
+      if (
+        !alreadyExists &&
+        !effectivePlan.hasPremiumGeneral &&
+        userCreatedStoriesCount >= FREE_CUSTOM_STORY_LIMIT
+      ) {
+        const quotaMsg = `Paket General (Gratis) maksimal ${FREE_CUSTOM_STORY_LIMIT} cerita buatan sendiri. Upgrade ke Premium untuk membuat cerita tanpa batas!`;
+        openPricingModal(quotaMsg);
+        const err = new Error(quotaMsg);
+        err.isPlanLimitError = true;
+        throw err;
+      }
+
       const authorDisplayName =
         storyData.author_name ||
         storyData.penulis ||
         (user && (user.nama_akun || user.nama || user.name || user.full_name)) ||
         'Guru & Orang Tua Bukuna';
 
+      const ownerId =
+        storyData.created_by ||
+        storyData.user_id ||
+        (user && !user.isDemo ? user.id : null);
+
       const created = await createStory({
         ...storyData,
-        user_id: storyData.user_id || (user && !user.isDemo ? user.id : null),
+        user_id: ownerId,
+        created_by: ownerId,
         author_name: authorDisplayName,
         penulis: authorDisplayName,
       });
       setAllSupabaseStories(getMyStories());
-      refreshCatalogStories().catch(() => {});
+      refreshCatalogStories().catch(() => { });
       return created;
     },
-    [user, refreshCatalogStories]
+    [
+      user,
+      myStories,
+      effectivePlan.hasPremiumGeneral,
+      userCreatedStoriesCount,
+      openPricingModal,
+      refreshCatalogStories,
+    ]
   );
 
   const updateUserStory = useCallback(
@@ -506,14 +590,20 @@ export function BukunaProvider({ children }) {
         (user && (user.nama_akun || user.nama || user.name || user.full_name)) ||
         'Guru & Orang Tua Bukuna';
 
+      const ownerId =
+        storyData.created_by ||
+        storyData.user_id ||
+        (user && !user.isDemo ? user.id : null);
+
       const updated = await updateStory(id, {
         ...storyData,
-        user_id: storyData.user_id || (user && !user.isDemo ? user.id : null),
+        user_id: ownerId,
+        created_by: ownerId,
         author_name: authorDisplayName,
         penulis: authorDisplayName,
       });
       setAllSupabaseStories(getMyStories());
-      refreshCatalogStories().catch(() => {});
+      refreshCatalogStories().catch(() => { });
       return updated;
     },
     [user, refreshCatalogStories]
@@ -523,7 +613,7 @@ export function BukunaProvider({ children }) {
     async (id) => {
       await deleteStory(id);
       setAllSupabaseStories(getMyStories());
-      refreshCatalogStories().catch(() => {});
+      refreshCatalogStories().catch(() => { });
       setFavorites((prev) => prev.filter((item) => item !== id));
       setCollections((prev) => prev.filter((item) => item !== id));
       setReadingHistory((prev) => {
@@ -548,7 +638,7 @@ export function BukunaProvider({ children }) {
     async (jsonInput) => {
       const imported = await importStoryFromJson(jsonInput, user);
       setAllSupabaseStories(getMyStories());
-      refreshCatalogStories().catch(() => {});
+      refreshCatalogStories().catch(() => { });
       return imported;
     },
     [user, refreshCatalogStories]
@@ -1048,7 +1138,7 @@ export function BukunaProvider({ children }) {
       }
       return Boolean(
         getQuizByStoryId(storyId) ||
-          (foundStory && getQuizByStoryId(foundStory.slug))
+        (foundStory && getQuizByStoryId(foundStory.slug))
       );
     },
     [allSupabaseStories, catalogStories, stories]
@@ -1108,6 +1198,20 @@ export function BukunaProvider({ children }) {
         importUserStory,
         user,
         isAdmin,
+        planTier: effectivePlan.planTier || PLAN_TIERS.FREE,
+        planLabel: effectivePlan.planLabel,
+        planShortLabel: effectivePlan.planShortLabel,
+        hasPremiumGeneral: effectivePlan.hasPremiumGeneral,
+        hasPremiumGuru: effectivePlan.hasPremiumGuru,
+        customStoryLimit: effectivePlan.customStoryLimit,
+        userCreatedStoriesCount,
+        canCreateCustomStory,
+        pricingModalOpen,
+        pricingModalReason,
+        openPricingModal,
+        closePricingModal,
+        refreshUserProfile,
+        switchDemoPlanTier,
         authLoading,
         isDemoMode,
         isPasswordRecovery,

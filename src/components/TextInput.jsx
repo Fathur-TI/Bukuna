@@ -27,6 +27,7 @@ export default function TextInput({
   rightElement = null,
   inputRef = null,
   className = '',
+  labelClassName = 'text-[#1E293B]',
 }) {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
@@ -43,7 +44,7 @@ export default function TextInput({
       {label && (
         <label
           htmlFor={inputId}
-          className="sub-form-label block text-[#FFE9B0] mb-1.5 pl-1"
+          className={`sub-form-label block mb-1.5 pl-1 font-bold ${labelClassName}`}
         >
           {label}
         </label>
@@ -51,7 +52,7 @@ export default function TextInput({
 
       <div className="relative w-full flex items-center">
         {LeftIcon && (
-          <span className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none text-[#062D2C]/65 flex items-center justify-center">
+          <span className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none text-[#1574FF] flex items-center justify-center">
             <LeftIcon className="w-5 h-5" />
           </span>
         )}
@@ -72,9 +73,9 @@ export default function TextInput({
             LeftIcon ? 'pl-12' : 'pl-5'
           } ${
             (isPasswordField && showPasswordToggle) || rightElement ? 'pr-12' : 'pr-5'
-          } py-3 rounded-full bg-white text-[#062D2C] placeholder:text-slate-400 font-bold text-sm sm:text-base border-2 ${
-            error ? 'border-red-400' : 'border-transparent focus:border-[#E07030]'
-          } focus:outline-none shadow-inner transition-colors`}
+          } py-3 rounded-full bg-white text-[#1E293B] placeholder:text-slate-400 font-bold text-sm sm:text-base border-2 ${
+            error ? 'border-red-400' : 'border-slate-200 focus:border-[#1574FF]'
+          } focus:outline-none shadow-sm transition-colors`}
         />
 
         {isPasswordField && showPasswordToggle && (
@@ -103,9 +104,9 @@ export default function TextInput({
         <p
           id={`${inputId}-error`}
           role="alert"
-          className="sub-help mt-1.5 pl-2 text-[#FFE9B0] flex items-center gap-1.5"
+          className="sub-help mt-1.5 pl-2 text-[#DC2626] font-bold flex items-center gap-1.5"
         >
-          <AlertCircle className="w-3.5 h-3.5 text-red-300 shrink-0" />
+          <AlertCircle className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
           <span>{error}</span>
         </p>
       )}

@@ -18,6 +18,7 @@ import {
   Save,
   Clock,
   Award,
+  Crown,
 } from 'lucide-react';
 import Logo from '../components/Logo';
 import ColorfulTitle from '../components/ColorfulTitle';
@@ -31,7 +32,9 @@ import {
   fetchAllCommentsForAdmin,
   adminDeleteComment,
   fetchAllProfilesForAdmin,
+  updateUserPlanTier,
 } from '../services/adminService';
+import { PLAN_TIERS, getPlanMetadata } from '../utils/planTier';
 
 const ADMIN_CATEGORIES = [
   'Petualangan',
@@ -78,6 +81,8 @@ function createEmptyStoryForm() {
     cover_url: '/stories/kucing-hutan/cover.webp',
     synopsis: '',
     moral_value: '',
+    is_premium: false,
+    teacher_guide: '',
     pages: [
       {
         halaman: 1,
@@ -108,6 +113,7 @@ export default function AdminDashboardPage() {
     stories,
     catalogStories,
     refreshCatalogStories,
+    refreshUserProfile,
     showToast,
   } = useBukuna();
 
@@ -116,6 +122,7 @@ export default function AdminDashboardPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [commentsList, setCommentsList] = useState([]);
   const [profilesList, setProfilesList] = useState([]);
+  const [updatingPlanUserId, setUpdatingPlanUserId] = useState(null);
   const hasFetchedOnceRef = useRef(false);
   const catalogStoriesRef = useRef(catalogStories);
   const storiesRef = useRef(stories);
@@ -217,12 +224,12 @@ export default function AdminDashboardPage() {
   if (authLoading) {
     return (
       <div className="bukuna-doodle-bg min-h-screen flex flex-col items-center justify-center p-6 text-center">
-        <div className="bg-[#005E5C]/90 border-2 border-[#1FAFAA] rounded-[32px] p-8 shadow-2xl max-w-md w-full animate-pulse">
-          <Sparkles className="w-12 h-12 text-[#FFE9B0] mx-auto mb-3" />
-          <h1 className="font-heading font-extrabold text-2xl text-[#FFE9B0]">
+        <div className="bg-white border-2 border-[#DBEAFE] rounded-[32px] p-8 shadow-2xl max-w-md w-full animate-pulse">
+          <Sparkles className="w-12 h-12 text-[#1574FF] mx-auto mb-3" />
+          <h1 className="font-heading font-extrabold text-2xl text-[#1574FF]">
             Memeriksa Akses Admin...
           </h1>
-          <p className="sub-section text-white/85 mt-1">
+          <p className="sub-section text-[#475569] mt-1">
             Mohon tunggu sebentar, sedang memverifikasi profil Anda.
           </p>
         </div>
@@ -263,6 +270,13 @@ export default function AdminDashboardPage() {
             },
           ];
 
+    const existingGuideText =
+      typeof story.teacher_guide === 'string'
+        ? story.teacher_guide
+        : story.teacher_guide && typeof story.teacher_guide === 'object'
+        ? JSON.stringify(story.teacher_guide, null, 2)
+        : '';
+
     setStoryForm({
       id: story.id,
       title: story.judul || story.title || '',
@@ -271,7 +285,9 @@ export default function AdminDashboardPage() {
       age_category: story.usia || story.age_category || '4-5 Tahun',
       cover_url: story.cover || story.cover_url || '/stories/kucing-hutan/cover.webp',
       synopsis: story.sinopsis || story.synopsis || '',
-      moral_value: story.pesanMoral || story.moral_value || '',
+      moral_value: story.moral_lesson || story.pesanMoral || story.moral_value || '',
+      is_premium: Boolean(story.is_premium),
+      teacher_guide: existingGuideText,
       pages: existingPages,
     });
     setStoryModalOpen(true);
@@ -357,11 +373,28 @@ export default function AdminDashboardPage() {
 
     setSavingStory(true);
     try {
+      let parsedGuide = null;
+      const rawGuide = String(storyForm.teacher_guide || '').trim();
+      if (rawGuide) {
+        if (rawGuide.startsWith('{')) {
+          try {
+            parsedGuide = JSON.parse(rawGuide);
+          } catch {
+            parsedGuide = rawGuide;
+          }
+        } else {
+          parsedGuide = rawGuide;
+        }
+      }
+
       const payload = {
         ...storyForm,
         id: isEditingStory && storyForm.id ? storyForm.id : cleanSlug,
         slug: cleanSlug,
         title: cleanTitle,
+        moral_lesson: storyForm.moral_value || '',
+        is_premium: Boolean(storyForm.is_premium),
+        teacher_guide: parsedGuide,
       };
 
       const res = await upsertCatalogStory(payload, isEditingStory);
@@ -422,6 +455,42 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleChangeUserPlanTier = async (prof, nextTier) => {
+    if (!prof || !prof.id || !nextTier || prof.plan_tier === nextTier) return;
+    const prevTier = prof.plan_tier || PLAN_TIERS.FREE;
+
+    setUpdatingPlanUserId(prof.id);
+    setProfilesList((prev) =>
+      prev.map((item) =>
+        item.id === prof.id ? { ...item, plan_tier: nextTier } : item
+      )
+    );
+
+    try {
+      const res = await updateUserPlanTier(prof.id, nextTier);
+      if (!res || !res.ok) {
+        setProfilesList((prev) =>
+          prev.map((item) =>
+            item.id === prof.id ? { ...item, plan_tier: prevTier } : item
+          )
+        );
+        showToast((res && res.error) || 'Gagal memperbarui paket pengguna.');
+        return;
+      }
+
+      if (user && prof.id === user.id && refreshUserProfile) {
+        refreshUserProfile().catch(() => {});
+      }
+
+      const meta = getPlanMetadata(nextTier);
+      showToast(
+        `Paket "${prof.full_name}" berhasil diubah ke ${meta.name}!`
+      );
+    } finally {
+      setUpdatingPlanUserId(null);
+    }
+  };
+
   const tabs = [
     {
       id: 'ringkasan',
@@ -452,7 +521,7 @@ export default function AdminDashboardPage() {
   return (
     <div className="bukuna-doodle-bg min-h-screen overflow-y-scroll flex flex-col pb-16">
       {/* HEADER DASHBOARD ADMIN (Senada dengan Web Utama + Tombol Kembali ke Web Utama) */}
-      <header className="sticky top-0 z-30 w-full bg-[#007A78]/95 backdrop-blur-md border-b border-white/15">
+      <header className="sticky top-0 z-30 w-full bg-[#1574FF] border-b-2 border-white/25 shadow-md">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
@@ -462,8 +531,8 @@ export default function AdminDashboardPage() {
             >
               <Logo size="sm" />
             </Link>
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#062D2C] border border-[#FFE9B0]/60 text-[#FFE9B0] font-heading font-extrabold text-xs uppercase tracking-wider">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#E07030]" />
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF200] border-2 border-white text-[#1E293B] font-heading font-extrabold text-xs uppercase tracking-wider shadow-sm">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#FF4817]" />
               <span>Dashboard Admin</span>
             </span>
           </div>
@@ -474,7 +543,7 @@ export default function AdminDashboardPage() {
               onClick={() => loadAllAdminData({ silent: true })}
               disabled={refreshing}
               title="Muat ulang data Supabase"
-              className="min-h-[42px] px-3.5 py-1.5 rounded-full bg-[#005E5C] hover:bg-[#1FAFAA] text-[#FFE9B0] hover:text-[#052625] border border-[#1FAFAA]/60 font-heading font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="min-h-[42px] px-3.5 py-1.5 rounded-full bg-white hover:bg-[#E0F2FE] text-[#1574FF] border-2 border-[#DBEAFE] font-heading font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
             >
               <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">
@@ -484,7 +553,7 @@ export default function AdminDashboardPage() {
 
             <Link
               to="/beranda"
-              className="min-h-[42px] px-4 py-2 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white border-2 border-[#FFE9B0] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-colors"
+              className="min-h-[42px] px-4 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white border-2 border-[#FFF200] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-colors"
             >
               <Home className="w-4 h-4" />
               <span>Kembali ke Web Utama</span>
@@ -495,19 +564,17 @@ export default function AdminDashboardPage() {
 
       <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 pt-5 pb-10 min-h-[760px]">
         {/* BANNER SAMBUTAN ADMIN */}
-        <section className="bg-[#005E5C]/90 border-2 border-[#1FAFAA]/60 rounded-[32px] p-5 sm:p-7 shadow-2xl mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <section className="bg-[#1574FF] border-4 border-white rounded-[32px] p-5 sm:p-7 shadow-xl mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 text-white">
           <div>
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#E07030] text-white text-xs font-extrabold uppercase tracking-wider mb-2 shadow-sm">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#FF4817] text-white text-xs font-extrabold uppercase tracking-wider mb-2 shadow-sm border border-white/40">
               <ShieldCheck className="w-4 h-4" />
               <span>Panel Pengelola Resmi BUKUNA</span>
             </div>
-            <ColorfulTitle
-              as="h1"
-              text="Dashboard Admin Bukuna"
-              className="font-heading font-extrabold text-2xl sm:text-3xl lg:text-4xl text-[#FFE9B0]"
-            />
-            <p className="sub-section text-white/90 mt-1">
-              Selamat bertugas, <strong className="text-[#FFE9B0]">{user.nama || user.full_name}</strong>! Kelola koleksi cerita anak, moderasi diskusi orang tua, dan pantau pengguna terdaftar.
+            <h1 className="font-heading font-extrabold text-2xl sm:text-3xl lg:text-4xl text-white">
+              Dashboard Admin Bukuna
+            </h1>
+            <p className="sub-section text-white/95 mt-1">
+              Selamat bertugas, <strong className="text-[#FFF200]">{user.nama || user.full_name}</strong>! Kelola koleksi cerita anak, moderasi diskusi orang tua, dan pantau pengguna terdaftar.
             </p>
           </div>
 
@@ -515,18 +582,18 @@ export default function AdminDashboardPage() {
             <button
               type="button"
               onClick={handleOpenAddStory}
-              className="min-h-[48px] px-5 py-2.5 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white border-2 border-[#FFE9B0] font-heading font-extrabold text-sm inline-flex items-center gap-2 shadow-lg transition-all cursor-pointer"
+              className="min-h-[48px] px-5 py-2.5 rounded-full bg-[#FFF200] hover:bg-[#FCE800] text-[#1E293B] border-2 border-white font-heading font-extrabold text-sm inline-flex items-center gap-2 shadow-lg transition-all cursor-pointer"
             >
-              <Plus className="w-5 h-5" />
+              <Plus className="w-5 h-5 text-[#FF4817]" />
               <span>+ Tambah Cerita Baru</span>
             </button>
           </div>
         </section>
 
-        {/* NAVIGASI 4 TAB HORIZONTAL BERGAYA PIL / KARTU HANGAT */}
+        {/* NAVIGASI 4 TAB HORIZONTAL BERGAYA PIL */}
         <nav
           aria-label="Navigasi Tab Dashboard Admin"
-          className="mb-6 bg-[#005E5C]/90 border-2 border-[#1FAFAA]/50 rounded-[28px] p-2 shadow-xl flex flex-wrap items-center gap-2"
+          className="mb-6 bg-white border-2 border-[#DBEAFE] rounded-[28px] p-2 shadow-lg flex flex-wrap items-center gap-2"
         >
           {tabs.map((tab) => {
             const TabIcon = tab.icon;
@@ -538,8 +605,8 @@ export default function AdminDashboardPage() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex-1 min-w-[160px] min-h-[48px] px-4 py-2.5 rounded-full font-heading font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer border-2 ${
                   active
-                    ? 'bg-[#E07030] border-[#FFE9B0] text-white shadow-lg'
-                    : 'bg-[#062D2C]/70 border-transparent text-[#FFE9B0] hover:bg-[#1FAFAA] hover:text-[#052625]'
+                    ? 'bg-[#1574FF] border-[#1574FF] text-white shadow-md'
+                    : 'bg-[#E0F2FE] border-transparent text-[#1E293B] hover:bg-[#BFDBFE]'
                 }`}
               >
                 <TabIcon className="w-4 h-4 shrink-0" />
@@ -548,8 +615,8 @@ export default function AdminDashboardPage() {
                   <span
                     className={`px-2 py-0.5 rounded-full text-xs font-extrabold ${
                       active
-                        ? 'bg-[#062D2C] text-[#FFE9B0]'
-                        : 'bg-white/15 text-white'
+                        ? 'bg-[#FFF200] text-[#1E293B]'
+                        : 'bg-white text-[#1574FF]'
                     }`}
                   >
                     {tab.badge}
@@ -568,106 +635,106 @@ export default function AdminDashboardPage() {
             {/* 4 Kartu Statistik Utama */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
               {/* Kartu 1: Total Koleksi Cerita */}
-              <div className="bg-[#005E5C]/95 border-2 border-[#1FAFAA]/60 rounded-[28px] p-5 shadow-xl flex flex-col justify-between">
+              <div className="bg-white border-2 border-[#DBEAFE] rounded-[28px] p-5 shadow-lg flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="sub-chip px-3 py-1 rounded-full bg-[#E07030] text-white">
+                  <span className="sub-chip px-3 py-1 rounded-full bg-[#FF4817] text-white">
                     Koleksi Cerita
                   </span>
-                  <div className="w-11 h-11 rounded-2xl bg-[#FFE9B0] text-[#062D2C] flex items-center justify-center shadow-inner">
+                  <div className="w-11 h-11 rounded-2xl bg-[#FFEDD5] text-[#FF4817] flex items-center justify-center shadow-sm">
                     <BookOpen className="w-6 h-6" />
                   </div>
                 </div>
                 <div>
-                  <div className="font-heading font-extrabold text-4xl text-[#FFE9B0]">
+                  <div className="font-heading font-extrabold text-4xl text-[#1574FF]">
                     {overviewStats.totalStories}
                   </div>
-                  <p className="sub-label text-white/90 mt-1">
+                  <p className="sub-label text-[#475569] mt-1">
                     Buku cerita aktif di katalog utama
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveTab('cerita')}
-                  className="mt-4 text-xs font-extrabold text-[#FFE9B0] hover:underline text-left cursor-pointer"
+                  className="mt-4 text-xs font-extrabold text-[#1574FF] hover:underline text-left cursor-pointer"
                 >
                   Kelola Koleksi Cerita →
                 </button>
               </div>
 
               {/* Kartu 2: Total Pengguna Terdaftar */}
-              <div className="bg-[#005E5C]/95 border-2 border-[#1FAFAA]/60 rounded-[28px] p-5 shadow-xl flex flex-col justify-between">
+              <div className="bg-white border-2 border-[#DBEAFE] rounded-[28px] p-5 shadow-lg flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="sub-chip px-3 py-1 rounded-full bg-[#1FAFAA] text-[#052625]">
+                  <span className="sub-chip px-3 py-1 rounded-full bg-[#1574FF] text-white">
                     Pengguna
                   </span>
-                  <div className="w-11 h-11 rounded-2xl bg-[#FFE9B0] text-[#062D2C] flex items-center justify-center shadow-inner">
+                  <div className="w-11 h-11 rounded-2xl bg-[#DBEAFE] text-[#1574FF] flex items-center justify-center shadow-sm">
                     <User className="w-6 h-6" />
                   </div>
                 </div>
                 <div>
-                  <div className="font-heading font-extrabold text-4xl text-[#FFE9B0]">
+                  <div className="font-heading font-extrabold text-4xl text-[#1574FF]">
                     {overviewStats.totalUsers}
                   </div>
-                  <p className="sub-label text-white/90 mt-1">
+                  <p className="sub-label text-[#475569] mt-1">
                     Akun Guru, Orang Tua &amp; Admin
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveTab('pengguna')}
-                  className="mt-4 text-xs font-extrabold text-[#FFE9B0] hover:underline text-left cursor-pointer"
+                  className="mt-4 text-xs font-extrabold text-[#1574FF] hover:underline text-left cursor-pointer"
                 >
                   Lihat Daftar Pengguna →
                 </button>
               </div>
 
               {/* Kartu 3: Total Ulasan & Balasan Masuk */}
-              <div className="bg-[#005E5C]/95 border-2 border-[#1FAFAA]/60 rounded-[28px] p-5 shadow-xl flex flex-col justify-between">
+              <div className="bg-white border-2 border-[#DBEAFE] rounded-[28px] p-5 shadow-lg flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="sub-chip px-3 py-1 rounded-full bg-[#E07030] text-white">
+                  <span className="sub-chip px-3 py-1 rounded-full bg-[#00D614] text-white">
                     Diskusi &amp; Ulasan
                   </span>
-                  <div className="w-11 h-11 rounded-2xl bg-[#FFE9B0] text-[#062D2C] flex items-center justify-center shadow-inner">
+                  <div className="w-11 h-11 rounded-2xl bg-[#DCFCE7] text-[#059669] flex items-center justify-center shadow-sm">
                     <ShieldCheck className="w-6 h-6" />
                   </div>
                 </div>
                 <div>
-                  <div className="font-heading font-extrabold text-4xl text-[#FFE9B0]">
+                  <div className="font-heading font-extrabold text-4xl text-[#1574FF]">
                     {overviewStats.totalCommentsAndReplies}
                   </div>
-                  <p className="sub-label text-white/90 mt-1">
+                  <p className="sub-label text-[#475569] mt-1">
                     Ulasan &amp; balasan orang tua masuk
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveTab('moderasi')}
-                  className="mt-4 text-xs font-extrabold text-[#FFE9B0] hover:underline text-left cursor-pointer"
+                  className="mt-4 text-xs font-extrabold text-[#1574FF] hover:underline text-left cursor-pointer"
                 >
                   Moderasi Komentar →
                 </button>
               </div>
 
               {/* Kartu 4: Rata-rata Rating Bintang Keseluruhan */}
-              <div className="bg-[#005E5C]/95 border-2 border-[#FFE9B0]/70 rounded-[28px] p-5 shadow-xl flex flex-col justify-between">
+              <div className="bg-white border-2 border-[#FCE7F3] rounded-[28px] p-5 shadow-lg flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="sub-chip px-3 py-1 rounded-full bg-[#FFE9B0] text-[#052625]">
+                  <span className="sub-chip px-3 py-1 rounded-full bg-[#FF40E9] text-white">
                     Rating Bintang
                   </span>
-                  <div className="w-11 h-11 rounded-2xl bg-[#E07030] text-white flex items-center justify-center shadow-inner">
-                    <Star className="w-6 h-6 fill-[#FFE9B0] text-[#FFE9B0]" />
+                  <div className="w-11 h-11 rounded-2xl bg-[#FFF200] text-[#1E293B] flex items-center justify-center shadow-sm">
+                    <Star className="w-6 h-6 fill-[#FF4817] text-[#FF4817]" />
                   </div>
                 </div>
                 <div>
-                  <div className="font-heading font-extrabold text-4xl text-[#FFE9B0] flex items-baseline gap-1.5">
+                  <div className="font-heading font-extrabold text-4xl text-[#1574FF] flex items-baseline gap-1.5">
                     <span>{overviewStats.avgRating}</span>
-                    <span className="text-base text-white/80">/ 5.0</span>
+                    <span className="text-base text-[#64748B]">/ 5.0</span>
                   </div>
-                  <p className="sub-label text-white/90 mt-1">
+                  <p className="sub-label text-[#475569] mt-1">
                     Dari {overviewStats.topLevelReviewsCount} ulasan utama cerita
                   </p>
                 </div>
-                <span className="mt-4 text-xs font-extrabold text-[#1FAFAA]">
+                <span className="mt-4 text-xs font-extrabold text-[#059669]">
                   ★ Kepuasan Pendamping Anak
                 </span>
               </div>
@@ -676,15 +743,15 @@ export default function AdminDashboardPage() {
             {/* Ringkasan Cepat Koleksi & Komentar Terbaru */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Daftar Singkat Koleksi Cerita */}
-              <div className="lg:col-span-6 bg-[#005E5C]/90 border-2 border-[#1FAFAA]/50 rounded-[30px] p-5 sm:p-6 shadow-xl">
+              <div className="lg:col-span-6 bg-white border-2 border-[#DBEAFE] rounded-[30px] p-5 sm:p-6 shadow-lg">
                 <div className="flex items-center justify-between gap-2 mb-4">
-                  <h2 className="font-heading font-extrabold text-xl text-[#FFE9B0]">
+                  <h2 className="font-heading font-extrabold text-xl text-[#1574FF]">
                     📚 Koleksi Cerita Aktif
                   </h2>
                   <button
                     type="button"
                     onClick={() => setActiveTab('cerita')}
-                    className="sub-chip px-3 py-1 rounded-full bg-[#1FAFAA] text-[#052625] font-extrabold cursor-pointer"
+                    className="sub-chip px-3 py-1 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] font-extrabold cursor-pointer"
                   >
                     Kelola Semua
                   </button>
@@ -694,10 +761,10 @@ export default function AdminDashboardPage() {
                   {(catalogStories || []).slice(0, 4).map((story) => (
                     <div
                       key={story.id}
-                      className="bg-[#062D2C]/85 border border-[#1FAFAA]/40 rounded-2xl p-3 flex items-center justify-between gap-3"
+                      className="bg-[#F8FAFC] border border-[#DBEAFE] rounded-2xl p-3 flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-[#FFE9B0]/40 bg-[#007A78]">
+                        <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-[#DBEAFE] bg-[#E0F2FE]">
                           <StoryIllustration
                             variant={story.cover}
                             title={story.judul}
@@ -706,10 +773,10 @@ export default function AdminDashboardPage() {
                           />
                         </div>
                         <div className="min-w-0">
-                          <h3 className="font-heading font-extrabold text-sm sm:text-base text-[#FFE9B0] truncate">
+                          <h3 className="font-heading font-extrabold text-sm sm:text-base text-[#1E293B] truncate">
                             {story.judul}
                           </h3>
-                          <p className="sub-help text-white/80">
+                          <p className="sub-help text-[#475569]">
                             {story.kategori} • {story.usia} • {story.pages?.length || 1} Hal.
                           </p>
                         </div>
@@ -718,7 +785,7 @@ export default function AdminDashboardPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenEditStory(story)}
-                        className="min-h-[36px] px-3 py-1 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-bold text-xs inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                        className="min-h-[36px] px-3 py-1 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-bold text-xs inline-flex items-center gap-1 shrink-0 cursor-pointer"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         <span>Edit</span>
@@ -729,15 +796,15 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* Daftar Singkat Ulasan Terbaru */}
-              <div className="lg:col-span-6 bg-[#005E5C]/90 border-2 border-[#1FAFAA]/50 rounded-[30px] p-5 sm:p-6 shadow-xl">
+              <div className="lg:col-span-6 bg-white border-2 border-[#DBEAFE] rounded-[30px] p-5 sm:p-6 shadow-lg">
                 <div className="flex items-center justify-between gap-2 mb-4">
-                  <h2 className="font-heading font-extrabold text-xl text-[#FFE9B0]">
+                  <h2 className="font-heading font-extrabold text-xl text-[#1574FF]">
                     💬 Ulasan &amp; Balasan Terbaru
                   </h2>
                   <button
                     type="button"
                     onClick={() => setActiveTab('moderasi')}
-                    className="sub-chip px-3 py-1 rounded-full bg-[#1FAFAA] text-[#052625] font-extrabold cursor-pointer"
+                    className="sub-chip px-3 py-1 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] font-extrabold cursor-pointer"
                   >
                     Moderasi Semua
                   </button>
@@ -748,24 +815,24 @@ export default function AdminDashboardPage() {
                     {commentsList.slice(0, 4).map((cmt) => (
                       <div
                         key={cmt.id}
-                        className="bg-[#062D2C]/85 border border-[#1FAFAA]/40 rounded-2xl p-3.5 flex flex-col gap-1.5"
+                        className="bg-[#F8FAFC] border border-[#DBEAFE] rounded-2xl p-3.5 flex flex-col gap-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-heading font-extrabold text-sm text-[#FFE9B0]">
+                          <span className="font-heading font-extrabold text-sm text-[#1E293B]">
                             {cmt.author_name}
                           </span>
-                          <span className="text-xs font-bold text-[#1FAFAA] truncate max-w-[50%]">
+                          <span className="text-xs font-bold text-[#1574FF] truncate max-w-[50%]">
                             {cmt.story_title}
                           </span>
                         </div>
-                        <p className="sub-help text-white/90 line-clamp-2">
+                        <p className="sub-help text-[#475569] line-clamp-2">
                           {cmt.comment}
                         </p>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="py-8 text-center text-white/80">
+                  <div className="py-8 text-center text-[#64748B]">
                     Belum ada ulasan atau komentar yang masuk.
                   </div>
                 )}
@@ -779,12 +846,12 @@ export default function AdminDashboardPage() {
            =================================================================== */}
         {activeTab === 'cerita' && (
           <section aria-label="Kelola Koleksi Cerita" className="space-y-5">
-            <div className="bg-[#1FAFAA] text-[#052625] rounded-[28px] p-5 sm:p-6 border-2 border-[#FFE9B0] shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-[#E0F2FE] text-[#1E293B] rounded-[28px] p-5 sm:p-6 border-2 border-[#93C5FD] shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-[#052625]">
+                <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-[#1574FF]">
                   Katalog Koleksi Cerita BUKUNA ({catalogStories.length} Cerita)
                 </h2>
-                <p className="sub-section text-[#052625]/85 mt-0.5">
+                <p className="sub-section text-[#334155] mt-0.5">
                   Setiap cerita yang ditambah atau diubah di sini langsung tersinkron ke Beranda, Koleksi, dan Halaman Membaca.
                 </p>
               </div>
@@ -792,7 +859,7 @@ export default function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={handleOpenAddStory}
-                className="min-h-[48px] px-6 py-2.5 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white border-2 border-[#FFE9B0] font-heading font-extrabold text-sm sm:text-base inline-flex items-center justify-center gap-2 shadow-lg shrink-0 cursor-pointer"
+                className="min-h-[48px] px-6 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white border-2 border-[#FFF200] font-heading font-extrabold text-sm sm:text-base inline-flex items-center justify-center gap-2 shadow-lg shrink-0 cursor-pointer"
               >
                 <Plus className="w-5 h-5" />
                 <span>+ Tambah Cerita Baru</span>
@@ -800,9 +867,9 @@ export default function AdminDashboardPage() {
             </div>
 
             {initialLoading && catalogStories.length === 0 ? (
-              <div className="py-12 text-center bg-[#005E5C]/85 rounded-[30px] border-2 border-[#1FAFAA]/40">
-                <Sparkles className="w-10 h-10 text-[#FFE9B0] mx-auto mb-2" />
-                <p className="font-heading font-bold text-lg text-[#FFE9B0]">
+              <div className="py-12 text-center bg-white rounded-[30px] border-2 border-[#DBEAFE] shadow-md">
+                <Sparkles className="w-10 h-10 text-[#1574FF] mx-auto mb-2" />
+                <p className="font-heading font-bold text-lg text-[#1E293B]">
                   Memuat katalog cerita dari Supabase...
                 </p>
               </div>
@@ -816,10 +883,10 @@ export default function AdminDashboardPage() {
                   return (
                     <article
                       key={story.id}
-                      className="bg-[#005E5C]/95 border-2 border-[#1FAFAA]/60 rounded-[28px] overflow-hidden shadow-xl flex flex-col justify-between"
+                      className="bg-white border-2 border-[#DBEAFE] rounded-[28px] overflow-hidden shadow-lg flex flex-col justify-between"
                     >
                       <div>
-                        <div className="relative aspect-[4/3.4] w-full bg-[#007A78] overflow-hidden">
+                        <div className="relative aspect-[4/3.4] w-full bg-[#E0F2FE] overflow-hidden">
                           <StoryIllustration
                             variant={story.cover}
                             title={story.judul}
@@ -828,28 +895,36 @@ export default function AdminDashboardPage() {
                             sizeVariant="sm"
                             className="w-full h-full"
                           />
-                          <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                            <span className="sub-chip px-3 py-1 rounded-full bg-[#062D2C]/90 text-[#FFE9B0] border border-[#FFE9B0]/50">
-                              {story.kategori}
-                            </span>
-                            <span className="sub-chip px-3 py-1 rounded-full bg-[#E07030] text-white shadow-md">
+                          <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="sub-chip px-3 py-1 rounded-full bg-white/95 text-[#1574FF] border border-[#DBEAFE] shadow-sm">
+                                {story.kategori}
+                              </span>
+                              {Boolean(story.is_premium) && (
+                                <span className="sub-chip px-2.5 py-1 rounded-full bg-[#FF40E9] text-white border-2 border-[#FFF200] inline-flex items-center gap-1 shadow-md">
+                                  <Crown className="w-3 h-3 text-[#FFF200]" />
+                                  <span>PREMIUM</span>
+                                </span>
+                              )}
+                            </div>
+                            <span className="sub-chip px-3 py-1 rounded-full bg-[#FF4817] text-white shadow-md">
                               {story.usia}
                             </span>
                           </div>
                         </div>
 
                         <div className="p-4 sm:p-5">
-                          <span className="text-xs font-bold text-[#1FAFAA] block truncate">
+                          <span className="text-xs font-bold text-[#1574FF] block truncate">
                             Slug: /{story.slug || story.id} • {pageCount} Halaman
                           </span>
-                          <h3 className="mt-1 font-heading font-extrabold text-xl text-[#FFE9B0] line-clamp-1">
+                          <h3 className="mt-1 font-heading font-extrabold text-xl text-[#1E293B] line-clamp-1">
                             {story.judul}
                           </h3>
-                          <p className="sub-help mt-1.5 text-white/90 line-clamp-2">
+                          <p className="sub-help mt-1.5 text-[#475569] line-clamp-2">
                             {story.sinopsis}
                           </p>
                           {(story.pesanMoral || story.moral_value) && (
-                            <p className="mt-2 text-xs font-bold text-[#FFE9B0] bg-[#062D2C]/80 px-3 py-1.5 rounded-xl line-clamp-2">
+                            <p className="mt-2 text-xs font-bold text-[#1E293B] bg-[#FEFCE8] border border-[#FDE047] px-3 py-1.5 rounded-xl line-clamp-2">
                               ✨ Pesan Moral: {story.pesanMoral || story.moral_value}
                             </p>
                           )}
@@ -859,7 +934,7 @@ export default function AdminDashboardPage() {
                       <div className="p-4 sm:p-5 pt-0 flex items-center justify-between gap-2">
                         <Link
                           to={`/cerita/${story.id}`}
-                          className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-[#1FAFAA] hover:bg-[#159A95] text-[#052625] font-heading font-extrabold text-xs inline-flex items-center gap-1.5"
+                          className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1.5 shadow-sm"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>Lihat</span>
@@ -869,7 +944,7 @@ export default function AdminDashboardPage() {
                           <button
                             type="button"
                             onClick={() => handleOpenEditStory(story)}
-                            className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                            className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                             <span>Edit Cerita</span>
@@ -879,7 +954,7 @@ export default function AdminDashboardPage() {
                             type="button"
                             onClick={() => setConfirmDeleteStory(story)}
                             aria-label={`Hapus cerita ${story.judul}`}
-                            className="min-h-[40px] px-3 py-1.5 rounded-full bg-red-500/20 hover:bg-red-500/35 border border-red-300/40 text-red-300 font-bold text-xs inline-flex items-center gap-1 cursor-pointer"
+                            className="min-h-[40px] px-3 py-1.5 rounded-full bg-[#FEE2E2] hover:bg-[#FECACA] border border-[#FCA5A5] text-[#B91C1C] font-bold text-xs inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                             <span>Hapus</span>
@@ -899,21 +974,21 @@ export default function AdminDashboardPage() {
            =================================================================== */}
         {activeTab === 'moderasi' && (
           <section aria-label="Moderasi Ulasan dan Komentar" className="space-y-5">
-            <div className="bg-[#005E5C]/95 border-2 border-[#FFE9B0]/60 rounded-[28px] p-5 sm:p-6 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-white border-2 border-[#DBEAFE] rounded-[28px] p-5 sm:p-6 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-[#FFE9B0]">
+                <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-[#1574FF]">
                   Moderasi Ulasan &amp; Balasan Komentar ({commentsList.length})
                 </h2>
-                <p className="sub-section text-white/90 mt-0.5">
-                  Pantau seluruh komentar pada tabel <code className="text-[#FFE9B0]">story_comments</code> dan hapus komentar yang tidak sesuai dengan aturan kesantunan ramah anak.
+                <p className="sub-section text-[#475569] mt-0.5">
+                  Pantau seluruh komentar pada tabel <code className="text-[#FF4817] font-bold">story_comments</code> dan hapus komentar yang tidak sesuai dengan aturan kesantunan ramah anak.
                 </p>
               </div>
             </div>
 
             {initialLoading && commentsList.length === 0 ? (
-              <div className="py-12 text-center bg-[#005E5C]/85 rounded-[30px] border-2 border-[#1FAFAA]/40">
-                <Sparkles className="w-10 h-10 text-[#FFE9B0] mx-auto mb-2" />
-                <p className="font-heading font-bold text-lg text-[#FFE9B0]">
+              <div className="py-12 text-center bg-white rounded-[30px] border-2 border-[#DBEAFE] shadow-md">
+                <Sparkles className="w-10 h-10 text-[#1574FF] mx-auto mb-2" />
+                <p className="font-heading font-bold text-lg text-[#1E293B]">
                   Memuat daftar komentar dari Supabase...
                 </p>
               </div>
@@ -926,49 +1001,49 @@ export default function AdminDashboardPage() {
                   return (
                     <article
                       key={cmt.id}
-                      className="bg-[#005E5C]/95 border-2 border-[#1FAFAA]/50 rounded-[26px] p-4 sm:p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      className="bg-white border-2 border-[#DBEAFE] rounded-[26px] p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                     >
                       <div className="space-y-2 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span
                             className={`px-3 py-0.5 rounded-full text-xs font-extrabold ${
                               isReply
-                                ? 'bg-[#1FAFAA] text-[#052625]'
-                                : 'bg-[#E07030] text-white'
+                                ? 'bg-[#1574FF] text-white'
+                                : 'bg-[#FF4817] text-white'
                             }`}
                           >
                             {isReply ? '↩ Balasan Komentar' : '★ Ulasan Utama'}
                           </span>
 
-                          <span className="font-heading font-extrabold text-base text-[#FFE9B0]">
+                          <span className="font-heading font-extrabold text-base text-[#1E293B]">
                             {cmt.author_name}
                           </span>
 
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#062D2C] text-[#1FAFAA] text-xs font-extrabold uppercase">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#E0F2FE] text-[#1574FF] text-xs font-extrabold uppercase">
                             {cmt.author_role || 'GURU'}
                           </span>
 
                           {!isReply && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#062D2C] text-[#FFE9B0] text-xs font-extrabold">
-                              <Star className="w-3.5 h-3.5 fill-[#FFE9B0]" />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFF200] text-[#1E293B] text-xs font-extrabold">
+                              <Star className="w-3.5 h-3.5 fill-[#FF4817] text-[#FF4817]" />
                               <span>{starCount}/5</span>
                             </span>
                           )}
 
-                          <span className="text-xs font-semibold text-white/75">
+                          <span className="text-xs font-semibold text-[#64748B]">
                             • {formatDateId(cmt.created_at)}
                           </span>
                         </div>
 
-                        <p className="sub-body text-white/95">
+                        <p className="sub-body text-[#334155]">
                           {cmt.comment}
                         </p>
 
-                        <div className="text-xs font-bold text-[#FFE9B0]/90 flex flex-wrap items-center gap-2">
+                        <div className="text-xs font-bold text-[#475569] flex flex-wrap items-center gap-2">
                           <span>Cerita:</span>
                           <Link
                             to={`/cerita/${cmt.story_id}`}
-                            className="px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[#FFE9B0] underline"
+                            className="px-2.5 py-0.5 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] underline"
                           >
                             {cmt.story_title || cmt.story_id}
                           </Link>
@@ -979,7 +1054,7 @@ export default function AdminDashboardPage() {
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteComment(cmt)}
-                          className="min-h-[42px] px-4 py-2 rounded-full bg-red-500/20 hover:bg-red-500/40 border-2 border-red-300/60 text-red-200 font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="min-h-[42px] px-4 py-2 rounded-full bg-[#FEE2E2] hover:bg-[#FECACA] border-2 border-[#FCA5A5] text-[#B91C1C] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                           <span>Hapus Komentar</span>
@@ -990,12 +1065,12 @@ export default function AdminDashboardPage() {
                 })}
               </div>
             ) : (
-              <div className="bg-[#005E5C]/90 border-2 border-[#1FAFAA]/50 rounded-[30px] p-10 text-center">
-                <ShieldCheck className="w-12 h-12 text-[#FFE9B0] mx-auto mb-2" />
-                <h3 className="font-heading font-extrabold text-xl text-[#FFE9B0]">
+              <div className="bg-white border-2 border-[#DBEAFE] rounded-[30px] p-10 text-center shadow-md">
+                <ShieldCheck className="w-12 h-12 text-[#1574FF] mx-auto mb-2" />
+                <h3 className="font-heading font-extrabold text-xl text-[#1E293B]">
                   Belum Ada Komentar Masuk
                 </h3>
-                <p className="sub-section text-white/85 mt-1">
+                <p className="sub-section text-[#475569] mt-1">
                   Seluruh ulasan dan balasan yang ditulis orang tua atau guru akan tampil di sini.
                 </p>
               </div>
@@ -1008,21 +1083,21 @@ export default function AdminDashboardPage() {
            =================================================================== */}
         {activeTab === 'pengguna' && (
           <section aria-label="Daftar Pengguna Terdaftar" className="space-y-5">
-            <div className="bg-[#005E5C]/95 border-2 border-[#1FAFAA]/60 rounded-[28px] p-5 sm:p-6 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-white border-2 border-[#DBEAFE] rounded-[28px] p-5 sm:p-6 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-[#FFE9B0]">
+                <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-[#1574FF]">
                   Daftar Pengguna Terdaftar ({profilesList.length} Akun)
                 </h2>
-                <p className="sub-section text-white/90 mt-0.5">
-                  Data profil pendamping (Guru, Orang Tua, dan Admin) dari tabel <code className="text-[#FFE9B0]">profiles</code> Supabase.
+                <p className="sub-section text-[#475569] mt-0.5">
+                  Data profil pendamping (Guru, Orang Tua, dan Admin) dari tabel <code className="text-[#FF4817] font-bold">profiles</code> Supabase.
                 </p>
               </div>
             </div>
 
             {initialLoading && profilesList.length === 0 ? (
-              <div className="py-12 text-center bg-[#005E5C]/85 rounded-[30px] border-2 border-[#1FAFAA]/40">
-                <Sparkles className="w-10 h-10 text-[#FFE9B0] mx-auto mb-2" />
-                <p className="font-heading font-bold text-lg text-[#FFE9B0]">
+              <div className="py-12 text-center bg-white rounded-[30px] border-2 border-[#DBEAFE] shadow-md">
+                <Sparkles className="w-10 h-10 text-[#1574FF] mx-auto mb-2" />
+                <p className="font-heading font-bold text-lg text-[#1E293B]">
                   Memuat daftar pengguna dari Supabase...
                 </p>
               </div>
@@ -1030,49 +1105,98 @@ export default function AdminDashboardPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {profilesList.map((prof) => {
                   const isProfAdmin = String(prof.role).toUpperCase() === 'ADMIN';
+                  const currentTier = prof.plan_tier || PLAN_TIERS.FREE;
+                  const tierMeta = getPlanMetadata(currentTier);
+                  const isUpdatingThis = updatingPlanUserId === prof.id;
+
                   return (
                     <div
                       key={prof.id}
-                      className="bg-[#005E5C]/95 border-2 border-[#1FAFAA]/50 rounded-[26px] p-5 shadow-lg flex items-center justify-between gap-3"
+                      className="bg-white border-2 border-[#DBEAFE] rounded-[26px] p-5 shadow-md flex flex-col justify-between gap-4"
                     >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div
-                          className={`w-12 h-12 rounded-2xl font-heading font-extrabold text-lg flex items-center justify-center shrink-0 shadow-md ${
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <div
+                            className={`w-12 h-12 rounded-2xl font-heading font-extrabold text-lg flex items-center justify-center shrink-0 shadow-sm ${
+                              isProfAdmin
+                                ? 'bg-[#FF4817] text-white border-2 border-[#FFF200]'
+                                : 'bg-[#FFF200] text-[#1E293B] border border-[#FDE047]'
+                            }`}
+                          >
+                            {(prof.full_name || 'U').charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="font-heading font-extrabold text-base sm:text-lg text-[#1E293B] truncate">
+                              {prof.full_name}
+                            </h3>
+                            <p className="sub-help text-[#64748B] flex items-center gap-1 mt-0.5">
+                              <Clock className="w-3.5 h-3.5 shrink-0" />
+                              <span>Bergabung: {formatDateId(prof.created_at)}</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`px-3 py-1 rounded-full font-heading font-extrabold text-xs uppercase tracking-wider shrink-0 shadow-sm ${
                             isProfAdmin
-                              ? 'bg-[#E07030] text-white border-2 border-[#FFE9B0]'
-                              : 'bg-[#FFE9B0] text-[#052625]'
+                              ? 'bg-[#FF4817] text-white'
+                              : 'bg-[#E0F2FE] text-[#1574FF]'
                           }`}
                         >
-                          {(prof.full_name || 'U').charAt(0).toUpperCase()}
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="font-heading font-extrabold text-base sm:text-lg text-[#FFE9B0] truncate">
-                            {prof.full_name}
-                          </h3>
-                          <p className="sub-help text-white/80 flex items-center gap-1 mt-0.5">
-                            <Clock className="w-3.5 h-3.5 shrink-0" />
-                            <span>Bergabung: {formatDateId(prof.created_at)}</span>
-                          </p>
-                        </div>
+                          {prof.role}
+                        </span>
                       </div>
 
-                      <span
-                        className={`px-3 py-1 rounded-full font-heading font-extrabold text-xs uppercase tracking-wider shrink-0 shadow-sm ${
-                          isProfAdmin
-                            ? 'bg-[#E07030] text-white border border-[#FFE9B0]'
-                            : 'bg-[#1FAFAA] text-[#052625]'
-                        }`}
-                      >
-                        {prof.role}
-                      </span>
+                      {/* Pilihan Paket Keanggotaan (`plan_tier`) */}
+                      <div className="pt-3 border-t border-slate-100 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-[#475569] uppercase tracking-wider inline-flex items-center gap-1">
+                            <Crown className="w-3.5 h-3.5 text-[#FF40E9]" />
+                            <span>Paket Aktif</span>
+                          </span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${tierMeta.badgeClass}`}
+                          >
+                            {tierMeta.name}
+                          </span>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor={`admin-plan-select-${prof.id}`}
+                            className="sr-only"
+                          >
+                            Ubah plan_tier untuk {prof.full_name}
+                          </label>
+                          <select
+                            id={`admin-plan-select-${prof.id}`}
+                            value={currentTier}
+                            disabled={isUpdatingThis}
+                            onChange={(e) =>
+                              handleChangeUserPlanTier(prof, e.target.value)
+                            }
+                            className="w-full min-h-[40px] rounded-xl bg-[#F8FAFC] border-2 border-[#DBEAFE] px-3 py-1.5 text-xs sm:text-sm font-bold text-[#1E293B] focus:outline-none focus:border-[#1574FF] cursor-pointer"
+                          >
+                            <option value={PLAN_TIERS.FREE}>
+                              FREE — General (Gratis)
+                            </option>
+                            <option value={PLAN_TIERS.PREMIUM_GENERAL}>
+                              PREMIUM_GENERAL — Premium General
+                            </option>
+                            <option value={PLAN_TIERS.PREMIUM_GURU}>
+                              PREMIUM_GURU — Premium Khusus Guru
+                            </option>
+                          </select>
+                        </div>
+                      </div>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <div className="bg-[#005E5C]/90 border-2 border-[#1FAFAA]/50 rounded-[30px] p-10 text-center">
-                <User className="w-12 h-12 text-[#FFE9B0] mx-auto mb-2" />
-                <h3 className="font-heading font-extrabold text-xl text-[#FFE9B0]">
+              <div className="bg-white border-2 border-[#DBEAFE] rounded-[30px] p-10 text-center shadow-md">
+                <User className="w-12 h-12 text-[#1574FF] mx-auto mb-2" />
+                <h3 className="font-heading font-extrabold text-xl text-[#1E293B]">
                   Belum Ada Pengguna Terdaftar
                 </h3>
               </div>
@@ -1089,17 +1213,17 @@ export default function AdminDashboardPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-story-title"
-          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
         >
-          <div className="w-full max-w-3xl bg-[#005E5C] border-4 border-[#FFE9B0] rounded-[32px] p-5 sm:p-7 shadow-2xl my-8 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between gap-3 pb-4 border-b border-white/15">
+          <div className="w-full max-w-3xl bg-white border-4 border-[#1574FF] rounded-[32px] p-5 sm:p-7 shadow-2xl my-8 max-h-[90vh] overflow-y-auto text-[#1E293B]">
+            <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-200">
               <div>
-                <span className="sub-chip px-3 py-0.5 rounded-full bg-[#E07030] text-white">
+                <span className="sub-chip px-3 py-0.5 rounded-full bg-[#FF4817] text-white">
                   {isEditingStory ? 'Mode Edit Cerita' : 'Koleksi Cerita Baru'}
                 </span>
                 <h2
                   id="modal-story-title"
-                  className="font-heading font-extrabold text-2xl text-[#FFE9B0] mt-1"
+                  className="font-heading font-extrabold text-2xl text-[#1574FF] mt-1"
                 >
                   {isEditingStory ? 'Edit Cerita Koleksi' : 'Tambah Cerita Baru'}
                 </h2>
@@ -1109,7 +1233,7 @@ export default function AdminDashboardPage() {
                 type="button"
                 onClick={() => setStoryModalOpen(false)}
                 aria-label="Tutup form cerita"
-                className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+                className="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-[#1E293B] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1118,9 +1242,9 @@ export default function AdminDashboardPage() {
             {storyFormError && (
               <div
                 role="alert"
-                className="mt-4 rounded-2xl bg-red-500/20 border-2 border-red-300 px-4 py-3 text-xs sm:text-sm font-bold text-white flex items-center gap-2"
+                className="mt-4 rounded-2xl bg-[#FEE2E2] border-2 border-[#FCA5A5] px-4 py-3 text-xs sm:text-sm font-bold text-[#B91C1C] flex items-center gap-2"
               >
-                <AlertCircle className="w-5 h-5 text-[#FFE9B0] shrink-0" />
+                <AlertCircle className="w-5 h-5 text-[#DC2626] shrink-0" />
                 <span>{storyFormError}</span>
               </div>
             )}
@@ -1152,7 +1276,7 @@ export default function AdminDashboardPage() {
                 <div>
                   <label
                     htmlFor="admin-story-category"
-                    className="sub-form-label block text-[#FFE9B0] mb-1.5 pl-1"
+                    className="sub-form-label block text-[#1E293B] mb-1.5 pl-1"
                   >
                     Kategori Tema
                   </label>
@@ -1163,7 +1287,7 @@ export default function AdminDashboardPage() {
                     onChange={(e) =>
                       setStoryForm((prev) => ({ ...prev, category: e.target.value }))
                     }
-                    className="w-full min-h-[50px] px-4 py-2.5 rounded-full bg-white text-[#062D2C] font-bold text-sm sm:text-base border-2 border-transparent focus:border-[#E07030] focus:outline-none"
+                    className="w-full min-h-[50px] px-4 py-2.5 rounded-full bg-[#F8FAFC] text-[#1E293B] font-bold text-sm sm:text-base border-2 border-slate-200 focus:border-[#1574FF] focus:outline-none"
                   >
                     {ADMIN_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -1176,7 +1300,7 @@ export default function AdminDashboardPage() {
                 <div>
                   <label
                     htmlFor="admin-story-age"
-                    className="sub-form-label block text-[#FFE9B0] mb-1.5 pl-1"
+                    className="sub-form-label block text-[#1E293B] mb-1.5 pl-1"
                   >
                     Kategori Usia Pembaca
                   </label>
@@ -1187,7 +1311,7 @@ export default function AdminDashboardPage() {
                     onChange={(e) =>
                       setStoryForm((prev) => ({ ...prev, age_category: e.target.value }))
                     }
-                    className="w-full min-h-[50px] px-4 py-2.5 rounded-full bg-white text-[#062D2C] font-bold text-sm sm:text-base border-2 border-transparent focus:border-[#E07030] focus:outline-none"
+                    className="w-full min-h-[50px] px-4 py-2.5 rounded-full bg-[#F8FAFC] text-[#1E293B] font-bold text-sm sm:text-base border-2 border-slate-200 focus:border-[#1574FF] focus:outline-none"
                   >
                     {ADMIN_AGES.map((age) => (
                       <option key={age} value={age}>
@@ -1199,10 +1323,10 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* Baris 3: URL Gambar Sampul + Pintasan Preset */}
-              <div className="bg-[#062D2C]/85 border border-[#1FAFAA]/50 rounded-[24px] p-4 space-y-3">
+              <div className="bg-[#F8FAFC] border-2 border-[#DBEAFE] rounded-[24px] p-4 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
                   <div className="sm:col-span-3">
-                    <div className="w-24 h-24 mx-auto rounded-2xl overflow-hidden border-2 border-[#FFE9B0] bg-[#007A78]">
+                    <div className="w-24 h-24 mx-auto rounded-2xl overflow-hidden border-2 border-[#1574FF] bg-[#E0F2FE]">
                       <StoryIllustration
                         variant={storyForm.cover_url}
                         title={storyForm.title}
@@ -1224,7 +1348,7 @@ export default function AdminDashboardPage() {
                     />
 
                     <div>
-                      <span className="text-xs font-bold text-[#FFE9B0] block mb-1 pl-1">
+                      <span className="text-xs font-bold text-[#1574FF] block mb-1 pl-1">
                         Atau pilih cepat gambar sampul bawaan:
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -1237,8 +1361,8 @@ export default function AdminDashboardPage() {
                             }
                             className={`px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer transition-colors ${
                               storyForm.cover_url === opt.value
-                                ? 'bg-[#E07030] text-white'
-                                : 'bg-white/10 hover:bg-white/20 text-white/90'
+                                ? 'bg-[#FF4817] text-white'
+                                : 'bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#1E293B]'
                             }`}
                           >
                             {opt.label}
@@ -1255,7 +1379,7 @@ export default function AdminDashboardPage() {
                 <div>
                   <label
                     htmlFor="admin-story-synopsis"
-                    className="sub-form-label block text-[#FFE9B0] mb-1.5 pl-1"
+                    className="sub-form-label block text-[#1E293B] mb-1.5 pl-1"
                   >
                     Sinopsis Cerita
                   </label>
@@ -1268,14 +1392,14 @@ export default function AdminDashboardPage() {
                       setStoryForm((prev) => ({ ...prev, synopsis: e.target.value }))
                     }
                     placeholder="Ringkasan singkat isi cerita..."
-                    className="w-full rounded-[22px] bg-white text-[#062D2C] font-bold text-sm p-3.5 border-2 border-transparent focus:border-[#E07030] focus:outline-none"
+                    className="w-full rounded-[22px] bg-[#F8FAFC] text-[#1E293B] font-bold text-sm p-3.5 border-2 border-slate-200 focus:border-[#1574FF] focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="admin-story-moral"
-                    className="sub-form-label block text-[#FFE9B0] mb-1.5 pl-1"
+                    className="sub-form-label block text-[#1E293B] mb-1.5 pl-1"
                   >
                     Pesan Moral Cerita
                   </label>
@@ -1288,19 +1412,62 @@ export default function AdminDashboardPage() {
                       setStoryForm((prev) => ({ ...prev, moral_value: e.target.value }))
                     }
                     placeholder="Nilai kebaikan atau pesan moral yang dipetik anak..."
-                    className="w-full rounded-[22px] bg-white text-[#062D2C] font-bold text-sm p-3.5 border-2 border-transparent focus:border-[#E07030] focus:outline-none"
+                    className="w-full rounded-[22px] bg-[#F8FAFC] text-[#1E293B] font-bold text-sm p-3.5 border-2 border-slate-200 focus:border-[#1574FF] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Baris 4B: Status Cerita Premium & Panduan Guru (Opsional) */}
+              <div className="bg-[#FDF4FF] border-2 border-[#F5D0FE] rounded-[24px] p-4 space-y-3">
+                <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(storyForm.is_premium)}
+                    onChange={(e) =>
+                      setStoryForm((prev) => ({
+                        ...prev,
+                        is_premium: e.target.checked,
+                      }))
+                    }
+                    className="w-5 h-5 accent-[#FF40E9] rounded"
+                  />
+                  <span className="font-heading font-bold text-sm text-[#1E293B]">
+                    Tandai sebagai Cerita Premium (is_premium)
+                  </span>
+                </label>
+
+                <div>
+                  <label
+                    htmlFor="admin-story-teacher-guide"
+                    className="sub-help block text-[#475569] mb-1 pl-1 font-bold"
+                  >
+                    Panduan Guru / Teacher Guide (opsional — teks atau JSON tujuanBelajar, pertanyaanDiskusi, kegiatanLanjutan)
+                  </label>
+                  <textarea
+                    id="admin-story-teacher-guide"
+                    name="teacher_guide"
+                    rows={2}
+                    value={storyForm.teacher_guide}
+                    onChange={(e) =>
+                      setStoryForm((prev) => ({
+                        ...prev,
+                        teacher_guide: e.target.value,
+                      }))
+                    }
+                    placeholder="Kosongkan untuk memakai panduan otomatis dari tema & pesan moral..."
+                    className="w-full rounded-[18px] bg-white text-[#1E293B] font-bold text-xs sm:text-sm p-3 border-2 border-slate-200 focus:border-[#1574FF] focus:outline-none"
                   />
                 </div>
               </div>
 
               {/* Baris 5: Isi Cerita per Halaman / Paragraf */}
-              <div className="bg-[#062D2C]/90 border-2 border-[#1FAFAA]/50 rounded-[26px] p-4 sm:p-5 space-y-4">
+              <div className="bg-[#E0F2FE]/60 border-2 border-[#DBEAFE] rounded-[26px] p-4 sm:p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="font-heading font-extrabold text-lg text-[#FFE9B0]">
+                    <h3 className="font-heading font-extrabold text-lg text-[#1574FF]">
                       Isi Cerita per Halaman ({storyForm.pages.length} Halaman)
                     </h3>
-                    <p className="sub-help text-white/85">
+                    <p className="sub-help text-[#475569]">
                       Atur gambar ilustrasi dan paragraf cerita untuk setiap halaman buku.
                     </p>
                   </div>
@@ -1308,7 +1475,7 @@ export default function AdminDashboardPage() {
                   <button
                     type="button"
                     onClick={handleAddFormPage}
-                    className="min-h-[38px] px-4 py-1.5 rounded-full bg-[#1FAFAA] hover:bg-[#159A95] text-[#052625] font-heading font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[38px] px-4 py-1.5 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>+ Tambah Halaman</span>
@@ -1319,17 +1486,17 @@ export default function AdminDashboardPage() {
                   {storyForm.pages.map((p, idx) => (
                     <div
                       key={`form-page-${idx}`}
-                      className="bg-[#005E5C] border border-[#1FAFAA]/40 rounded-2xl p-3.5 space-y-2.5"
+                      className="bg-white border-2 border-[#DBEAFE] rounded-2xl p-3.5 space-y-2.5 shadow-sm"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="px-3 py-0.5 rounded-full bg-[#FFE9B0] text-[#052625] font-heading font-extrabold text-xs">
+                        <span className="px-3 py-0.5 rounded-full bg-[#FFF200] text-[#1E293B] font-heading font-extrabold text-xs">
                           Halaman {idx + 1}
                         </span>
                         {storyForm.pages.length > 1 && (
                           <button
                             type="button"
                             onClick={() => handleRemoveFormPage(idx)}
-                            className="px-2.5 py-0.5 rounded-full bg-red-500/20 hover:bg-red-500/40 text-red-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                            className="px-2.5 py-0.5 rounded-full bg-[#FEE2E2] hover:bg-[#FECACA] text-[#B91C1C] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Trash2 className="w-3 h-3" />
                             <span>Hapus Hal.</span>
@@ -1351,7 +1518,7 @@ export default function AdminDashboardPage() {
                       <div>
                         <label
                           htmlFor={`admin-page-text-${idx}`}
-                          className="sub-help block text-[#FFE9B0] mb-1 pl-1"
+                          className="sub-help block text-[#1E293B] font-bold mb-1 pl-1"
                         >
                           Paragraf / Teks Cerita Halaman {idx + 1} *
                         </label>
@@ -1364,7 +1531,7 @@ export default function AdminDashboardPage() {
                             handlePageFieldChange(idx, 'teks', e.target.value)
                           }
                           placeholder={`Tulis isi cerita untuk halaman ${idx + 1}...`}
-                          className="font-story w-full rounded-2xl bg-[#FFE9B0] text-[#042423] font-bold text-sm sm:text-base p-3 border-2 border-transparent focus:border-[#E07030] focus:outline-none"
+                          className="font-story w-full rounded-2xl bg-[#FEFCE8] text-[#1E293B] font-bold text-sm sm:text-base p-3 border-2 border-[#FDE047] focus:border-[#1574FF] focus:outline-none"
                         />
                       </div>
                     </div>
@@ -1377,7 +1544,7 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setStoryModalOpen(false)}
-                  className="min-h-[46px] px-5 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white font-heading font-bold text-sm cursor-pointer"
+                  className="min-h-[46px] px-5 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-[#1E293B] font-heading font-bold text-sm cursor-pointer"
                 >
                   Batal
                 </button>
@@ -1385,7 +1552,7 @@ export default function AdminDashboardPage() {
                 <button
                   type="submit"
                   disabled={savingStory}
-                  className="min-h-[48px] px-7 py-2.5 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white border-2 border-[#FFE9B0] font-heading font-extrabold text-sm sm:text-base inline-flex items-center gap-2 shadow-lg cursor-pointer"
+                  className="min-h-[48px] px-7 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white border-2 border-[#FFF200] font-heading font-extrabold text-sm sm:text-base inline-flex items-center gap-2 shadow-lg cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   <span>
@@ -1409,16 +1576,16 @@ export default function AdminDashboardPage() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-md bg-[#005E5C] border-4 border-[#FFE9B0] rounded-[30px] p-6 text-center shadow-2xl">
-            <Trash2 className="w-12 h-12 text-[#E07030] mx-auto mb-2" />
-            <h3 className="font-heading font-extrabold text-2xl text-[#FFE9B0]">
+          <div className="w-full max-w-md bg-white border-4 border-[#FF4817] rounded-[30px] p-6 text-center shadow-2xl text-[#1E293B]">
+            <Trash2 className="w-12 h-12 text-[#FF4817] mx-auto mb-2" />
+            <h3 className="font-heading font-extrabold text-2xl text-[#1E293B]">
               Hapus Cerita Ini?
             </h3>
-            <p className="sub-section text-white/90 mt-2">
+            <p className="sub-section text-[#475569] mt-2">
               Apakah Anda yakin ingin menghapus cerita{' '}
-              <strong className="text-[#FFE9B0]">
+              <strong className="text-[#FF4817]">
                 &ldquo;{confirmDeleteStory.judul || confirmDeleteStory.title}&rdquo;
               </strong>{' '}
               dari katalog koleksi?
@@ -1427,7 +1594,7 @@ export default function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={() => setConfirmDeleteStory(null)}
-                className="min-h-[44px] px-5 py-2 rounded-full bg-white/15 text-white font-bold text-sm cursor-pointer"
+                className="min-h-[44px] px-5 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-[#1E293B] font-bold text-sm cursor-pointer"
               >
                 Batal
               </button>
@@ -1435,7 +1602,7 @@ export default function AdminDashboardPage() {
                 type="button"
                 disabled={Boolean(deletingStoryId)}
                 onClick={handleConfirmDeleteStory}
-                className="min-h-[44px] px-6 py-2 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-sm cursor-pointer"
+                className="min-h-[44px] px-6 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-sm cursor-pointer shadow-md"
               >
                 {deletingStoryId ? 'Menghapus...' : 'Ya, Hapus Cerita'}
               </button>
@@ -1451,21 +1618,21 @@ export default function AdminDashboardPage() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-md bg-[#005E5C] border-4 border-[#FFE9B0] rounded-[30px] p-6 text-center shadow-2xl">
-            <ShieldCheck className="w-12 h-12 text-[#FFE9B0] mx-auto mb-2" />
-            <h3 className="font-heading font-extrabold text-2xl text-[#FFE9B0]">
+          <div className="w-full max-w-md bg-white border-4 border-[#FF4817] rounded-[30px] p-6 text-center shadow-2xl text-[#1E293B]">
+            <ShieldCheck className="w-12 h-12 text-[#FF4817] mx-auto mb-2" />
+            <h3 className="font-heading font-extrabold text-2xl text-[#1E293B]">
               Hapus Komentar Ini?
             </h3>
-            <p className="sub-section text-white/90 mt-2">
-              Komentar dari <strong className="text-[#FFE9B0]">{confirmDeleteComment.author_name}</strong> akan dihapus permanen karena melanggar kebijakan kesantunan BUKUNA.
+            <p className="sub-section text-[#475569] mt-2">
+              Komentar dari <strong className="text-[#1574FF]">{confirmDeleteComment.author_name}</strong> akan dihapus permanen karena melanggar kebijakan kesantunan BUKUNA.
             </p>
             <div className="mt-6 flex items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => setConfirmDeleteComment(null)}
-                className="min-h-[44px] px-5 py-2 rounded-full bg-white/15 text-white font-bold text-sm cursor-pointer"
+                className="min-h-[44px] px-5 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-[#1E293B] font-bold text-sm cursor-pointer"
               >
                 Batal
               </button>
@@ -1473,7 +1640,7 @@ export default function AdminDashboardPage() {
                 type="button"
                 disabled={Boolean(deletingCommentId)}
                 onClick={handleConfirmDeleteComment}
-                className="min-h-[44px] px-6 py-2 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-sm cursor-pointer"
+                className="min-h-[44px] px-6 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-sm cursor-pointer shadow-md"
               >
                 {deletingCommentId ? 'Menghapus...' : 'Ya, Hapus Komentar'}
               </button>

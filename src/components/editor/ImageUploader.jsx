@@ -166,20 +166,20 @@ export default function ImageUploader({
   };
 
   return (
-    <div className="bg-[#005E5C]/90 border-2 border-[#1FAFAA]/50 rounded-[26px] p-4 sm:p-5">
+    <div className="bg-[#F8FAFC] border-2 border-[#DBEAFE] rounded-[26px] p-4 sm:p-5 text-[#1E293B]">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <span className="sub-form-label text-[#FFE9B0]">
+        <span className="sub-form-label text-[#1574FF]">
           {label}
         </span>
-        <span className="sub-help text-white/85 bg-white/10 px-3 py-1 rounded-full">
+        <span className="sub-help text-[#475569] bg-white border border-slate-200 px-3 py-1 rounded-full">
           JPG, PNG, WebP • Maks 10MB
         </span>
       </div>
 
       {/* Pengingat wajib ramah guru & orang tua */}
-      <div className="mb-4 rounded-2xl bg-[#062D2C]/90 border border-[#FFE9B0]/40 p-3 flex items-start gap-2.5">
-        <ShieldCheck className="w-5 h-5 text-[#FFE9B0] shrink-0 mt-0.5" />
-        <p className="sub-help text-white/95">
+      <div className="mb-4 rounded-2xl bg-[#E0F2FE] border border-[#93C5FD] p-3 flex items-start gap-2.5">
+        <ShieldCheck className="w-5 h-5 text-[#1574FF] shrink-0 mt-0.5" />
+        <p className="sub-help text-[#334155]">
           Gunakan gambar buatan sendiri atau yang berlisensi bebas. Jangan unggah foto wajah anak tanpa izin orang tua.
         </p>
       </div>
@@ -188,7 +188,7 @@ export default function ImageUploader({
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
         <div className="sm:col-span-5">
           <div
-            className="w-full max-w-[240px] mx-auto rounded-[22px] overflow-hidden border-4 border-[#1FAFAA]/60 shadow-lg bg-[#007A78] relative"
+            className="w-full max-w-[240px] mx-auto rounded-[22px] overflow-hidden border-4 border-white shadow-lg bg-[#E0F2FE] relative"
             style={{ aspectRatio: aspectRatio === 1 ? '1 / 1' : '4 / 3.6' }}
           >
             <StoryIllustration
@@ -200,8 +200,8 @@ export default function ImageUploader({
               className="w-full h-full"
             />
             {!hasUploadedImage && (
-              <div className="absolute bottom-2 left-2 right-2 px-2.5 py-1 rounded-xl bg-black/45 text-center pointer-events-none">
-                <span className="sub-help text-[#FFE9B0]">
+              <div className="absolute bottom-2 left-2 right-2 px-2.5 py-1 rounded-xl bg-slate-900/65 text-center pointer-events-none">
+                <span className="sub-help text-[#FFF200]">
                   Ilustrasi Bawaan (Bisa Diunggah Sendiri)
                 </span>
               </div>
@@ -237,7 +237,7 @@ export default function ImageUploader({
               type="button"
               onClick={() => fileInputRef.current && fileInputRef.current.click()}
               disabled={processing}
-              className="min-h-[46px] px-4 py-2.5 rounded-full bg-[#E07030] hover:bg-[#C95B1E] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 shadow-md transition-all cursor-pointer"
+              className="min-h-[46px] px-4 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 shadow-md transition-all cursor-pointer"
             >
               <Upload className="w-4 h-4" />
               <span>{hasUploadedImage ? 'Ganti Gambar' : 'Pilih Gambar / Galeri'}</span>
@@ -247,7 +247,7 @@ export default function ImageUploader({
               type="button"
               onClick={() => cameraInputRef.current && cameraInputRef.current.click()}
               disabled={processing}
-              className="min-h-[46px] px-4 py-2.5 rounded-full bg-[#1FAFAA] hover:bg-[#159A95] text-[#052625] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 shadow-md transition-all cursor-pointer"
+              className="min-h-[46px] px-4 py-2.5 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 shadow-md transition-all cursor-pointer"
             >
               <Camera className="w-4 h-4" />
               <span>Kamera HP</span>
@@ -261,9 +261,9 @@ export default function ImageUploader({
                 type="button"
                 onClick={handleQuickRotate}
                 disabled={processing}
-                className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-white hover:bg-[#E0F2FE] border border-slate-200 text-[#1E293B] font-bold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <RotateCw className="w-3.5 h-3.5" />
+                <RotateCw className="w-3.5 h-3.5 text-[#1574FF]" />
                 <span>Putar</span>
               </button>
 
@@ -271,9 +271,9 @@ export default function ImageUploader({
                 type="button"
                 onClick={handleOpenCropper}
                 disabled={processing}
-                className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-white hover:bg-[#E0F2FE] border border-slate-200 text-[#1E293B] font-bold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Crop className="w-3.5 h-3.5" />
+                <Crop className="w-3.5 h-3.5 text-[#1574FF]" />
                 <span>Sesuaikan Crop</span>
               </button>
 
@@ -281,7 +281,7 @@ export default function ImageUploader({
                 type="button"
                 onClick={handleRemoveImage}
                 disabled={processing}
-                className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-red-500/20 hover:bg-red-500/35 text-red-300 border border-red-300/40 font-bold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-[#FEE2E2] hover:bg-[#FECACA] text-[#B91C1C] border border-[#FCA5A5] font-bold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Hapus Gambar</span>
@@ -292,7 +292,7 @@ export default function ImageUploader({
           {/* Pilihan ilustrasi bawaan jika belum mengunggah gambar sendiri */}
           {showPresetThemes && !hasUploadedImage && (
             <div>
-              <p className="sub-help text-[#FFE9B0] mb-1.5 flex items-center gap-1">
+              <p className="sub-help text-[#1574FF] font-bold mb-1.5 flex items-center gap-1">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Atau pilih ilustrasi sampul bawaan:</span>
               </p>
@@ -306,8 +306,8 @@ export default function ImageUploader({
                       onClick={() => onImageChange && onImageChange(theme.id)}
                       className={`sub-chip min-h-[36px] px-3 py-1 rounded-full transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#FFE9B0] text-[#052625] shadow-sm'
-                          : 'bg-white/10 text-white hover:bg-white/20'
+                          ? 'bg-[#00D614] text-white shadow-sm'
+                          : 'bg-[#DBEAFE] text-[#1E293B] hover:bg-[#BFDBFE]'
                       }`}
                     >
                       {theme.label}
@@ -320,14 +320,14 @@ export default function ImageUploader({
 
           {/* Indikator Progress saat Memproses Gambar */}
           {processing && (
-            <div className="bg-[#062D2C] rounded-2xl p-3 border border-[#1FAFAA]/50">
-              <div className="flex items-center justify-between text-xs font-bold text-[#FFE9B0] mb-1">
+            <div className="bg-[#E0F2FE] rounded-2xl p-3 border border-[#93C5FD]">
+              <div className="flex items-center justify-between text-xs font-bold text-[#1574FF] mb-1">
                 <span>Memproses &amp; mengompres gambar otomatis...</span>
                 <span>{progress}%</span>
               </div>
-              <div className="w-full h-2.5 bg-white/15 rounded-full overflow-hidden">
+              <div className="w-full h-2.5 bg-white rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#E07030] rounded-full transition-all"
+                  className="h-full bg-[#FF4817] rounded-full transition-all"
                   style={{ width: `${progress}%` }}
                 />
               </div>
@@ -338,9 +338,9 @@ export default function ImageUploader({
           {errorMsg && (
             <div
               role="alert"
-              className="rounded-2xl bg-red-500/20 border-2 border-red-300 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white flex items-center gap-2"
+              className="rounded-2xl bg-[#FEE2E2] border-2 border-[#FCA5A5] px-3.5 py-2.5 text-xs sm:text-sm font-bold text-[#B91C1C] flex items-center gap-2"
             >
-              <AlertCircle className="w-4 h-4 text-[#FFE9B0] shrink-0" />
+              <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}

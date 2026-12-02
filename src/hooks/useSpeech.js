@@ -47,9 +47,12 @@ export default function useSpeech() {
   });
 
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const lastTextRef = useRef('');
+  const speechRunIdRef = useRef(0);
 
   const stopSpeaking = useCallback(() => {
+    speechRunIdRef.current += 1;
     try {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
@@ -58,6 +61,37 @@ export default function useSpeech() {
       // Abaikan
     }
     setIsSpeaking(false);
+    setIsPaused(false);
+  }, []);
+
+  const pauseSpeaking = useCallback(() => {
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+          window.speechSynthesis.pause();
+          setIsPaused(true);
+          return true;
+        }
+      }
+    } catch {
+      // Abaikan
+    }
+    return false;
+  }, []);
+
+  const resumeSpeaking = useCallback(() => {
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+          setIsPaused(false);
+          return true;
+        }
+      }
+    } catch {
+      // Abaikan
+    }
+    return false;
   }, []);
 
   const speak = useCallback(
@@ -73,8 +107,13 @@ export default function useSpeech() {
 
       if (isMuted && !options.ignoreMute) {
         setIsSpeaking(false);
+        setIsPaused(false);
         return false;
       }
+
+      const currentRunId = ++speechRunIdRef.current;
+      const onEndCallback =
+        typeof options.onEnd === 'function' ? options.onEnd : null;
 
       try {
         if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -94,16 +133,33 @@ export default function useSpeech() {
             utterance.voice = idVoice;
           }
 
-          utterance.onstart = () => setIsSpeaking(true);
-          utterance.onend = () => setIsSpeaking(false);
-          utterance.onerror = () => setIsSpeaking(false);
+          utterance.onstart = () => {
+            if (speechRunIdRef.current !== currentRunId) return;
+            setIsSpeaking(true);
+            setIsPaused(false);
+          };
+          utterance.onend = () => {
+            if (speechRunIdRef.current !== currentRunId) return;
+            setIsSpeaking(false);
+            setIsPaused(false);
+            if (onEndCallback) {
+              onEndCallback();
+            }
+          };
+          utterance.onerror = () => {
+            if (speechRunIdRef.current !== currentRunId) return;
+            setIsSpeaking(false);
+            setIsPaused(false);
+          };
 
           setIsSpeaking(true);
+          setIsPaused(false);
           window.speechSynthesis.speak(utterance);
           return true;
         }
       } catch {
         setIsSpeaking(false);
+        setIsPaused(false);
       }
       return false;
     },
@@ -185,9 +241,12 @@ export default function useSpeech() {
     speak,
     repeatLast,
     stopSpeaking,
+    pauseSpeaking,
+    resumeSpeaking,
     toggleMute,
     isMuted,
     isSpeaking,
+    isPaused,
     playCheerSound,
     playGentleTrySound,
     playFanfareSound,

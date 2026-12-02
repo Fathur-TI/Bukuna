@@ -1,15 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  --bg-teal-dark: #007A78;
-  --bg-teal-darker: #005E5C;
-  --bg-teal-light: #1FAFAA;
-  --bg-teal-nav: #159A95;
-  --accent-orange: #E07030;
-  --accent-orange-hover: #C95B1E;
-  --accent-orange-light: #F59256;
-  --text-cream: #FFE9B0;
-  --text-dark: #062D2C;
+  --bg-cream: #FFFDF5;
+  --bg-cream-soft: #FEFCE8;
+  --bg-sky-soft: #E0F2FE;
+  --brand-blue: #1574FF;
+  --brand-green: #00D614;
+  --brand-orange: #FF4817;
+  --brand-pink: #FF40E9;
+  --brand-yellow: #FFF200;
+  --bg-teal-dark: #FFFDF5;
+  --bg-teal-darker: #FFFFFF;
+  --bg-teal-light: #E0F2FE;
+  --bg-teal-nav: #1574FF;
+  --accent-orange: #FF4817;
+  --accent-orange-hover: #E0390B;
+  --accent-orange-light: #FB923C;
+  --text-cream: #1574FF;
+  --text-dark: #1E293B;
   --font-heading: 'Fredoka', sans-serif;
   --font-body: var(--font-heading);
   --font-story: 'Andika', sans-serif;
@@ -25,17 +33,17 @@
   --text-nav: clamp(0.75rem, 1.6vw, 0.8125rem);
 
   /* Token warna per kata untuk judul (<ColorfulTitle />) */
-  --title-1: #FFE9B0;
-  --title-2: #A8E063;
-  --title-3: #8FD8FF;
-  --title-4: #FFB3C7;
-  --title-pill-bg: #D9651F;
+  --title-1: #1574FF;
+  --title-2: #00D614;
+  --title-3: #1574FF;
+  --title-4: #FF40E9;
+  --title-pill-bg: #FF4817;
 }
 
 @layer base {
   html, body {
-    background-color: var(--bg-teal-dark);
-    color: #FFFFFF;
+    background-color: var(--bg-cream);
+    color: var(--text-dark);
     font-family: var(--font-heading);
     font-weight: 500;
     line-height: 1.55;
@@ -149,7 +157,7 @@
   font-size: inherit;
   letter-spacing: inherit;
   line-height: 1.08;
-  text-shadow: 0 2px 4px rgba(4, 34, 33, 0.45);
+  text-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
 }
 
 .bukuna-title-word-pending {
@@ -277,17 +285,18 @@
   }
 }
 
-/* Custom Doodle Background Pattern matching File 2 */
+/* Custom Doodle Background Pattern: bentuk 100% asli, warna krem hangat lembut & garis watermark keemasan tipis */
 .bukuna-doodle-bg {
-  background-color: var(--bg-teal-dark);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23004E4D' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' opacity='0.48'%3E%3C!-- Open Book --%3E%3Cpath d='M20 35c10-4 20 0 25 5 5-5 15-9 25-5v28c-10-4-20 0-25 5-5-5-15-9-25-5V35z'/%3E%3Cpath d='M45 40v28'/%3E%3C!-- Star --%3E%3Cpolygon points='115,20 119,30 130,31 122,38 124,49 115,43 106,49 108,38 100,31 111,30'/%3E%3C!-- Pencil --%3E%3Cpath d='M175 25l12 12-28 28-15 3 3-15 28-28z'/%3E%3C!-- Paper Plane --%3E%3Cpath d='M200 85l30-15-10 35-10-10-10-10zM230 70l-20 20'/%3E%3C!-- Cloud --%3E%3Cpath d='M35 120a12 12 0 0 1 11-12 16 16 0 0 1 30-4 13 13 0 0 1 8 24H38a10 10 0 0 1-3-8z'/%3E%3C!-- Planet / Saturn --%3E%3Ccircle cx='135' cy='110' r='14'/%3E%3Cellipse cx='135' cy='110' rx='26' ry='7' transform='rotate(-22 135 110)'/%3E%3C!-- Magnifying Glass --%3E%3Ccircle cx='45' cy='185' r='14'/%3E%3Cpath d='M55 195l14 14'/%3E%3C!-- Lightbulb --%3E%3Cpath d='M115 170a15 15 0 0 1 9 27v7h-18v-7a15 15 0 0 1 9-27z'/%3E%3Cpath d='M110 209h10M112 214h6'/%3E%3C!-- Rocket / Cap --%3E%3Cpath d='M185 160c12 -12 28 -12 28 -12s0 16 -12 28l-16 -16z'/%3E%3Ccircle cx='199' cy='160' r='4'/%3E%3C!-- Little sparkles & bubbles --%3E%3Ccircle cx='85' cy='72' r='4'/%3E%3Ccircle cx='165' cy='135' r='3.5'/%3E%3Ccircle cx='80' cy='150' r='5'/%3E%3Cpath d='M155 215l4-8 4 8 8 4-8 4-4 8-4-8-8-4z'/%3E%3Cpath d='M18 85l3-6 3 6 6 3-6 3-3 6-3-6-6-3z'/%3E%3C/g%3E%3C/svg%3E");
-  background-repeat: repeat;
-  background-size: 240px 240px;
+  background-color: #FFFDF5;
+  color: #1E293B;
+  background-image: linear-gradient(rgba(255,253,245,0.88), rgba(255,253,245,0.88)), url("/bg-doodle.jpg"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23D9C082' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' opacity='0.32'%3E%3C!-- Open Book --%3E%3Cpath d='M20 35c10-4 20 0 25 5 5-5 15-9 25-5v28c-10-4-20 0-25 5-5-5-15-9-25-5V35z'/%3E%3Cpath d='M45 40v28'/%3E%3C!-- Star --%3E%3Cpolygon points='115,20 119,30 130,31 122,38 124,49 115,43 106,49 108,38 100,31 111,30'/%3E%3C!-- Pencil --%3E%3Cpath d='M175 25l12 12-28 28-15 3 3-15 28-28z'/%3E%3C!-- Paper Plane --%3E%3Cpath d='M200 85l30-15-10 35-10-10-10-10zM230 70l-20 20'/%3E%3C!-- Cloud --%3E%3Cpath d='M35 120a12 12 0 0 1 11-12 16 16 0 0 1 30-4 13 13 0 0 1 8 24H38a10 10 0 0 1-3-8z'/%3E%3C!-- Planet / Saturn --%3E%3Ccircle cx='135' cy='110' r='14'/%3E%3Cellipse cx='135' cy='110' rx='26' ry='7' transform='rotate(-22 135 110)'/%3E%3C!-- Magnifying Glass --%3E%3Ccircle cx='45' cy='185' r='14'/%3E%3Cpath d='M55 195l14 14'/%3E%3C!-- Lightbulb --%3E%3Cpath d='M115 170a15 15 0 0 1 9 27v7h-18v-7a15 15 0 0 1 9-27z'/%3E%3Cpath d='M110 209h10M112 214h6'/%3E%3C!-- Rocket / Cap --%3E%3Cpath d='M185 160c12 -12 28 -12 28 -12s0 16 -12 28l-16 -16z'/%3E%3Ccircle cx='199' cy='160' r='4'/%3E%3C!-- Little sparkles & bubbles --%3E%3Ccircle cx='85' cy='72' r='4'/%3E%3Ccircle cx='165' cy='135' r='3.5'/%3E%3Ccircle cx='80' cy='150' r='5'/%3E%3Cpath d='M155 215l4-8 4 8 8 4-8 4-4 8-4-8-8-4z'/%3E%3Cpath d='M18 85l3-6 3 6 6 3-6 3-3 6-3-6-6-3z'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: no-repeat, repeat, repeat;
+  background-size: auto, 420px auto, 240px 240px;
 }
 
 /* Focus outline for keyboard accessibility */
 *:focus-visible {
-  outline: 3px solid var(--text-cream);
+  outline: 3px solid var(--brand-blue);
   outline-offset: 2px;
 }
 
@@ -298,16 +307,16 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #005E5C;
+  background: #FEFCE8;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1FAFAA;
+  background: #93C5FD;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #E07030;
+  background: #1574FF;
 }
 
 /* Animasi lembut untuk Maskot Rodri & Kuis Anak */

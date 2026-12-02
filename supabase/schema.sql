@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   nama_akun TEXT NOT NULL DEFAULT 'Guru & Orang Tua Bukuna',
   full_name TEXT NULL,
   peran TEXT NOT NULL DEFAULT 'guru',
-  role TEXT NOT NULL DEFAULT 'USER',
+  role TEXT NOT NULL DEFAULT 'ORANG TUA',
+  plan_tier TEXT NOT NULL DEFAULT 'FREE',
   dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -25,20 +26,26 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS nama_akun TEXT NOT NULL DEFAULT 'Guru & Orang Tua Bukuna';
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS full_name TEXT NULL;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS peran TEXT NOT NULL DEFAULT 'guru';
-ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'USER';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'ORANG TUA';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS plan_tier TEXT NOT NULL DEFAULT 'FREE';
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS dibuat TIMESTAMPTZ NOT NULL DEFAULT NOW();
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_peran_check;
 ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_role_check;
+ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_plan_tier_check;
 
 ALTER TABLE public.profiles
   ADD CONSTRAINT profiles_peran_check
-  CHECK (UPPER(peran) IN ('GURU', 'ORANG_TUA', 'USER', 'EDITOR', 'ADMIN'));
+  CHECK (UPPER(peran) IN ('GURU', 'ORANG_TUA', 'ORANG TUA', 'USER', 'EDITOR', 'ADMIN'));
 
 ALTER TABLE public.profiles
   ADD CONSTRAINT profiles_role_check
-  CHECK (UPPER(role) IN ('GURU', 'ORANG_TUA', 'USER', 'EDITOR', 'ADMIN'));
+  CHECK (UPPER(role) IN ('GURU', 'ORANG_TUA', 'ORANG TUA', 'USER', 'EDITOR', 'ADMIN'));
+
+ALTER TABLE public.profiles
+  ADD CONSTRAINT profiles_plan_tier_check
+  CHECK (UPPER(plan_tier) IN ('FREE', 'PREMIUM_GENERAL', 'PREMIUM_GURU'));
 
 COMMENT ON TABLE public.profiles IS 'Profil akun Guru, Orang Tua, & Admin BUKUNA yang terhubung ke auth.users.';
 
@@ -62,7 +69,7 @@ ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT ON TABLE public.profiles TO anon, authenticated;
 GRANT INSERT (id, nama_akun, full_name) ON TABLE public.profiles TO authenticated;
-GRANT UPDATE (nama_akun, full_name) ON TABLE public.profiles TO authenticated;
+GRANT UPDATE (nama_akun, full_name, plan_tier) ON TABLE public.profiles TO authenticated;
 
 DROP POLICY IF EXISTS "Pengguna hanya dapat membaca profilnya sendiri" ON public.profiles;
 DROP POLICY IF EXISTS "Profil publik dapat dibaca untuk menampilkan nama penulis ulasan" ON public.profiles;
@@ -113,6 +120,7 @@ BEGIN
        AND NOT public.is_bukuna_admin() THEN
       NEW.peran := OLD.peran;
       NEW.role := OLD.role;
+      NEW.plan_tier := OLD.plan_tier;
       NEW.dibuat := OLD.dibuat;
       NEW.created_at := OLD.created_at;
       RETURN NEW;
@@ -126,6 +134,9 @@ BEGIN
       NEW.peran := 'admin';
     END IF;
   ELSE
+    IF NOT public.is_bukuna_admin() THEN
+      NEW.plan_tier := 'FREE';
+    END IF;
     IF UPPER(COALESCE(NEW.role, '')) = 'ADMIN' OR UPPER(COALESCE(NEW.peran, '')) = 'ADMIN' THEN
       NEW.role := 'ADMIN';
       NEW.peran := 'admin';
@@ -204,10 +215,15 @@ CREATE TABLE IF NOT EXISTS public.stories (
   age_category TEXT NOT NULL DEFAULT '4-5 Tahun',
   cover_url TEXT NOT NULL DEFAULT '/stories/kucing-hutan/cover.webp',
   moral_value TEXT NOT NULL DEFAULT '',
+  moral_lesson TEXT NOT NULL DEFAULT '',
   pages JSONB NOT NULL DEFAULT '[]'::jsonb,
   quizzes JSONB NULL,
   quiz JSONB NULL,
   status TEXT NOT NULL DEFAULT 'terbit',
+  is_published BOOLEAN NOT NULL DEFAULT TRUE,
+  is_premium BOOLEAN NOT NULL DEFAULT FALSE,
+  teacher_guide JSONB NULL,
+  created_by UUID NULL REFERENCES auth.users(id) ON DELETE SET NULL,
   content TEXT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -216,6 +232,7 @@ CREATE TABLE IF NOT EXISTS public.stories (
 -- Pastikan semua kolom yang dibutuhkan tersedia meskipun tabel stories sudah dibuat sebelumnya
 ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS slug TEXT NULL;
 ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS user_id UUID NULL REFERENCES auth.users(id) ON DELETE SET NULL;
+ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS created_by UUID NULL REFERENCES auth.users(id) ON DELETE SET NULL;
 ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS author_name TEXT NOT NULL DEFAULT 'Guru & Orang Tua Bukuna';
 ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS title TEXT NOT NULL DEFAULT 'Cerita Tanpa Judul';
 ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS synopsis TEXT NOT NULL DEFAULT '';
@@ -224,6 +241,10 @@ ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS age_group TEXT NOT NULL DEFA
 ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS age_category TEXT NOT NULL DEFAULT '4-5 Tahun';
 ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS cover_url TEXT NOT NULL DEFAULT '/stories/kucing-hutan/cover.webp';
 ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS moral_value TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS moral_lesson TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS is_published BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS is_premium BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS teacher_guide JSONB NULL;
 ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS pages JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS quizzes JSONB NULL;
 ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS quiz JSONB NULL;
@@ -263,25 +284,26 @@ CREATE POLICY "Pengguna login dapat membuat cerita baru"
   FOR INSERT
   TO authenticated
   WITH CHECK (
-    auth.uid() = user_id
-    OR user_id IS NULL
+    auth.uid() = created_by
+    OR auth.uid() = user_id
+    OR (created_by IS NULL AND user_id IS NULL)
     OR public.is_bukuna_admin()
   );
 
--- C. UPDATE: Pemilik cerita (auth.uid() = user_id) atau Admin dapat mengubah cerita
+-- C. UPDATE: Pemilik cerita (auth.uid() = created_by/user_id) atau Admin dapat mengubah cerita
 CREATE POLICY "Pemilik cerita atau Admin dapat mengubah cerita"
   ON public.stories
   FOR UPDATE
   TO authenticated
-  USING (auth.uid() = user_id OR public.is_bukuna_admin())
-  WITH CHECK (auth.uid() = user_id OR public.is_bukuna_admin());
+  USING (auth.uid() = created_by OR auth.uid() = user_id OR public.is_bukuna_admin())
+  WITH CHECK (auth.uid() = created_by OR auth.uid() = user_id OR public.is_bukuna_admin());
 
--- D. DELETE: Pemilik cerita (auth.uid() = user_id) atau Admin dapat menghapus cerita
+-- D. DELETE: Pemilik cerita (auth.uid() = created_by/user_id) atau Admin dapat menghapus cerita
 CREATE POLICY "Pemilik cerita atau Admin dapat menghapus cerita"
   ON public.stories
   FOR DELETE
   TO authenticated
-  USING (auth.uid() = user_id OR public.is_bukuna_admin());
+  USING (auth.uid() = created_by OR auth.uid() = user_id OR public.is_bukuna_admin());
 
 
 -- =============================================================================

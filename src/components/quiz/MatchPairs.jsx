@@ -91,7 +91,7 @@ export default function MatchPairs({
 
   return (
     <div className="space-y-4">
-      <p className="text-center text-xs sm:text-sm font-extrabold text-[#FFE9B0] bg-[#062D2C]/70 py-2 px-4 rounded-full max-w-md mx-auto">
+      <p className="text-center text-xs sm:text-sm font-extrabold text-[#1574FF] bg-[#E0F2FE] border border-[#93C5FD] py-2 px-4 rounded-full max-w-md mx-auto">
         👆 Ketuk gambar di kiri, lalu ketuk (atau tarik ke) pasangannya di kanan!
       </p>
 
@@ -121,19 +121,19 @@ export default function MatchPairs({
                 aria-label={`Pasangkan ${pair.leftLabel}`}
                 className={`w-full min-h-[96px] p-3 sm:p-4 rounded-[24px] border-4 flex flex-col items-center justify-center gap-1.5 text-center transition-all shadow-lg cursor-pointer ${
                   isMatched
-                    ? 'bg-[#1FAFAA] border-[#FFE9B0] text-[#052625]'
+                    ? 'bg-[#00D614] border-[#FFF200] text-white'
                     : isSelected
-                    ? 'bg-[#E07030] border-[#FFE9B0] text-white scale-105 ring-4 ring-[#FFE9B0]'
+                    ? 'bg-[#FF4817] border-[#FFF200] text-white scale-105 ring-4 ring-[#FFF200]'
                     : isHinted
-                    ? 'bg-[#E07030] border-[#FFE9B0] text-white bukuna-hint-glow'
-                    : 'bg-[#005E5C] hover:bg-[#004A48] border-white/30 text-white'
+                    ? 'bg-[#FF4817] border-[#FFF200] text-white bukuna-hint-glow'
+                    : 'bg-[#1574FF] hover:bg-[#0D5FD9] border-white text-white'
                 }`}
               >
                 <span className="text-3xl sm:text-4xl select-none">{pair.leftEmoji}</span>
                 <span className="font-heading font-extrabold text-xs sm:text-base leading-tight">
                   {pair.leftLabel}
                 </span>
-                {isMatched && <CheckCircle2 className="w-5 h-5 text-[#052625]" />}
+                {isMatched && <CheckCircle2 className="w-5 h-5 text-white" />}
               </button>
             );
           })}
@@ -166,15 +166,15 @@ export default function MatchPairs({
                 aria-label={`Pasangan ${rightPair.rightLabel}`}
                 className={`relative w-full min-h-[96px] p-3 sm:p-4 rounded-[24px] border-4 flex flex-col items-center justify-center gap-1.5 text-center transition-all shadow-lg cursor-pointer ${
                   isMatched
-                    ? 'bg-[#1FAFAA] border-[#FFE9B0] text-[#052625]'
+                    ? 'bg-[#00D614] border-[#FFF200] text-white'
                     : isHintTarget
-                    ? 'bg-[#E07030] border-[#FFE9B0] text-white ring-4 ring-[#FFE9B0] bukuna-hint-glow'
-                    : 'bg-[#E07030]/90 hover:bg-[#E07030] border-white/30 text-white'
+                    ? 'bg-[#FF4817] border-[#FFF200] text-white ring-4 ring-[#FFF200] bukuna-hint-glow'
+                    : 'bg-[#FF4817] hover:bg-[#E0390E] border-white text-white'
                 }`}
               >
                 {isHintTarget && (
-                  <span className="absolute -top-2.5 right-2 px-2 py-0.5 rounded-full bg-[#FFE9B0] text-[#052625] text-[10px] font-extrabold inline-flex items-center gap-1 shadow">
-                    <Sparkles className="w-3 h-3" />
+                  <span className="absolute -top-2.5 right-2 px-2 py-0.5 rounded-full bg-[#FFF200] text-[#1E293B] text-[10px] font-extrabold inline-flex items-center gap-1 shadow">
+                    <Sparkles className="w-3 h-3 text-[#FF4817]" />
                     <span>Cocok!</span>
                   </span>
                 )}
@@ -182,7 +182,7 @@ export default function MatchPairs({
                 <span className="font-heading font-extrabold text-xs sm:text-base leading-tight">
                   {rightPair.rightLabel}
                 </span>
-                {isMatched && <CheckCircle2 className="w-5 h-5 text-[#052625]" />}
+                {isMatched && <CheckCircle2 className="w-5 h-5 text-white" />}
               </button>
             );
           })}

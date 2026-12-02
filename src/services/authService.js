@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+import { normalizePlanTier, PLAN_TIERS } from '../utils/planTier';
 
 /**
  * Lapisan Layanan Autentikasi BUKUNA (/src/services/authService.js)
@@ -137,6 +138,10 @@ function buildNormalizedUser(authUser, profileRow = null) {
     ? 'admin'
     : String((profileRow && profileRow.peran) || rawRole || 'guru').toLowerCase();
 
+  const planTier = normalizePlanTier(
+    (profileRow && profileRow.plan_tier) || meta.plan_tier || PLAN_TIERS.FREE
+  );
+
   const dibuat =
     (profileRow && (profileRow.dibuat || profileRow.created_at)) ||
     authUser.created_at ||
@@ -151,12 +156,36 @@ function buildNormalizedUser(authUser, profileRow = null) {
     email: authUser.email || '',
     peran: normalizedPeran,
     role: normalizedRole,
+    plan_tier: planTier,
     isAdmin,
     dibuat,
     created_at: dibuat,
     avatar: meta.avatar || 'orange-cat',
     isDemo: false,
   };
+}
+
+/**
+ * Hanya untuk Mode Demo / preview offline: mengubah paket aktif akun demo di localStorage
+ */
+export function setDemoUserPlanTier(nextTier) {
+  if (!isAuthInDemoMode()) return null;
+  const validTier = normalizePlanTier(nextTier);
+  const current = readLocalJson(DEMO_STORAGE_KEYS.USER, {
+    id: 'usr-1',
+    nama: 'Ibu Guru Rina',
+    name: 'Ibu Guru Rina',
+    nama_akun: 'Ibu Guru Rina',
+    email: 'rina.guru@bukuna.id',
+    peran: 'guru',
+    role: 'ORANG TUA',
+    plan_tier: PLAN_TIERS.FREE,
+    avatar: 'orange-cat',
+    isDemo: true,
+  });
+  const updated = { ...current, plan_tier: validTier };
+  writeLocalJson(DEMO_STORAGE_KEYS.USER, updated);
+  return updated;
 }
 
 /**
@@ -238,9 +267,14 @@ export async function getCurrentSessionUser() {
       nama_akun: 'Ibu Guru Rina',
       email: 'rina.guru@bukuna.id',
       peran: 'guru',
+      role: 'ORANG TUA',
+      plan_tier: PLAN_TIERS.FREE,
       avatar: 'orange-cat',
       isDemo: true,
     });
+    if (storedDemo && !storedDemo.plan_tier) {
+      storedDemo.plan_tier = PLAN_TIERS.FREE;
+    }
     return {
       user: storedDemo,
       isDemoMode: true,

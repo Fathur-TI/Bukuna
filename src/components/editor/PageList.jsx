@@ -60,13 +60,13 @@ export default function PageList({
   };
 
   return (
-    <aside className="bg-[#005E5C]/90 border-2 border-[#1FAFAA]/50 rounded-[28px] p-4 sm:p-5 shadow-xl flex flex-col gap-3">
+    <aside className="bg-white border-2 border-[#DBEAFE] rounded-[28px] p-4 sm:p-5 shadow-xl flex flex-col gap-3 text-[#1E293B]">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h3 className="font-heading font-extrabold text-base sm:text-lg text-[#FFE9B0]">
+          <h3 className="font-heading font-extrabold text-base sm:text-lg text-[#1574FF]">
             Daftar Halaman ({totalPages}/30)
           </h3>
-          <p className="sub-help text-white/85">
+          <p className="sub-help text-[#475569]">
             Tarik kartu atau tekan panah ↑ ↓ untuk ubah urutan
           </p>
         </div>
@@ -77,8 +77,8 @@ export default function PageList({
           disabled={!canAddMore}
           className={`min-h-[42px] px-3.5 py-2 rounded-full font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-all ${
             canAddMore
-              ? 'bg-[#E07030] hover:bg-[#C95B1E] text-white cursor-pointer'
-              : 'bg-white/15 text-white/50 cursor-not-allowed'
+              ? 'bg-[#FF4817] hover:bg-[#E0390E] text-white cursor-pointer'
+              : 'bg-slate-200 text-slate-400 cursor-not-allowed'
           }`}
         >
           <Plus className="w-4 h-4" />
@@ -101,15 +101,15 @@ export default function PageList({
               onDrop={(e) => handleDrop(e, idx)}
               className={`rounded-2xl p-2.5 border-2 transition-all ${
                 isActive
-                  ? 'bg-[#062D2C] border-[#FFE9B0] shadow-md'
-                  : 'bg-white/10 border-white/15 hover:bg-white/15'
+                  ? 'bg-[#E0F2FE] border-[#1574FF] shadow-md'
+                  : 'bg-[#F8FAFC] border-slate-200 hover:bg-[#E0F2FE]/50'
               }`}
             >
               <div className="flex items-center gap-2.5">
                 {/* Handle Drag */}
                 <span
                   title="Tarik untuk mengubah urutan halaman"
-                  className="text-white/60 cursor-pointer shrink-0"
+                  className="text-slate-400 cursor-pointer shrink-0"
                 >
                   <GripVertical className="w-4 h-4" />
                 </span>
@@ -120,7 +120,7 @@ export default function PageList({
                   onClick={() => onSelectPage && onSelectPage(idx)}
                   className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer"
                 >
-                  <div className="w-12 h-12 rounded-xl overflow-hidden border border-[#1FAFAA]/60 shrink-0 bg-[#007A78]">
+                  <div className="w-12 h-12 rounded-xl overflow-hidden border border-[#DBEAFE] shrink-0 bg-[#E0F2FE]">
                     <StoryIllustration
                       variant={page.gambar || storyCover || 'cat-magic-forest'}
                       title=""
@@ -130,10 +130,10 @@ export default function PageList({
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <span className="font-heading font-extrabold text-sm text-[#FFE9B0] block">
+                    <span className="font-heading font-extrabold text-sm text-[#1574FF] block">
                       Halaman {idx + 1}
                     </span>
-                    <p className="sub-help text-white/85 truncate">
+                    <p className="sub-help text-[#475569] truncate">
                       {page.teks && page.teks.trim()
                         ? page.teks
                         : '(Belum ada teks cerita)'}
@@ -151,8 +151,8 @@ export default function PageList({
                     title="Pindah ke Atas"
                     className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
                       idx === 0
-                        ? 'opacity-40 cursor-not-allowed bg-white/5 text-white'
-                        : 'bg-white/15 hover:bg-[#1FAFAA] text-white hover:text-[#052625] cursor-pointer'
+                        ? 'opacity-40 cursor-not-allowed bg-slate-100 text-slate-400'
+                        : 'bg-white border border-slate-200 hover:bg-[#1574FF] text-[#1E293B] hover:text-white cursor-pointer'
                     }`}
                   >
                     <ArrowUp className="w-3.5 h-3.5" />
@@ -168,8 +168,8 @@ export default function PageList({
                     title="Pindah ke Bawah"
                     className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
                       idx === totalPages - 1
-                        ? 'opacity-40 cursor-not-allowed bg-white/5 text-white'
-                        : 'bg-white/15 hover:bg-[#1FAFAA] text-white hover:text-[#052625] cursor-pointer'
+                        ? 'opacity-40 cursor-not-allowed bg-slate-100 text-slate-400'
+                        : 'bg-white border border-slate-200 hover:bg-[#1574FF] text-[#1E293B] hover:text-white cursor-pointer'
                     }`}
                   >
                     <ArrowDown className="w-3.5 h-3.5" />
@@ -183,8 +183,8 @@ export default function PageList({
                     title="Duplikat Halaman"
                     className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
                       !canAddMore
-                        ? 'opacity-40 cursor-not-allowed bg-white/5 text-white'
-                        : 'bg-white/15 hover:bg-[#1FAFAA] text-white hover:text-[#052625] cursor-pointer'
+                        ? 'opacity-40 cursor-not-allowed bg-slate-100 text-slate-400'
+                        : 'bg-white border border-slate-200 hover:bg-[#1574FF] text-[#1E293B] hover:text-white cursor-pointer'
                     }`}
                   >
                     <Copy className="w-3.5 h-3.5" />
@@ -198,8 +198,8 @@ export default function PageList({
                     title="Hapus Halaman"
                     className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
                       !canDelete
-                        ? 'opacity-40 cursor-not-allowed bg-white/5 text-white'
-                        : 'bg-red-500/20 hover:bg-red-500/40 text-red-300 cursor-pointer'
+                        ? 'opacity-40 cursor-not-allowed bg-slate-100 text-slate-400'
+                        : 'bg-[#FEE2E2] hover:bg-[#FECACA] text-[#B91C1C] cursor-pointer'
                     }`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -209,16 +209,16 @@ export default function PageList({
 
               {/* Konfirmasi Hapus Halaman */}
               {isConfirmingDelete && (
-                <div className="mt-2.5 pt-2.5 border-t border-white/15 flex items-center justify-between gap-2 bg-red-500/20 rounded-xl p-2.5">
-                  <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <AlertCircle className="w-4 h-4 text-[#FFE9B0] shrink-0" />
+                <div className="mt-2.5 pt-2.5 border-t border-red-200 flex items-center justify-between gap-2 bg-[#FEF2F2] rounded-xl p-2.5">
+                  <span className="text-xs font-bold text-[#B91C1C] flex items-center gap-1.5">
+                    <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0" />
                     <span>Hapus Halaman {idx + 1}?</span>
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteIdx(null)}
-                      className="px-3 py-1 rounded-full bg-white/20 text-white text-xs font-bold cursor-pointer"
+                      className="px-3 py-1 rounded-full bg-white border border-slate-200 text-[#1E293B] text-xs font-bold cursor-pointer"
                     >
                       Batal
                     </button>
@@ -228,7 +228,7 @@ export default function PageList({
                         setConfirmDeleteIdx(null);
                         if (onDeletePage) onDeletePage(idx);
                       }}
-                      className="px-3 py-1 rounded-full bg-[#E07030] text-white text-xs font-extrabold cursor-pointer"
+                      className="px-3 py-1 rounded-full bg-[#FF4817] text-white text-xs font-extrabold cursor-pointer"
                     >
                       Ya, Hapus
                     </button>

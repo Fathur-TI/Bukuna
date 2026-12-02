@@ -655,10 +655,47 @@ export function normalizeStoryObject(input, existing = null) {
   );
 
   const userId =
+    input.created_by ||
     input.user_id ||
     input.userId ||
-    (existing && (existing.user_id || existing.userId)) ||
+    (existing && (existing.created_by || existing.user_id || existing.userId)) ||
     null;
+
+  const createdBy =
+    input.created_by ||
+    (existing && existing.created_by) ||
+    userId ||
+    null;
+
+  const moralLesson = sanitizeText(
+    input.moral_lesson !== undefined
+      ? input.moral_lesson
+      : input.moral_value !== undefined
+      ? input.moral_value
+      : input.pesanMoral !== undefined
+      ? input.pesanMoral
+      : (existing && (existing.moral_lesson || existing.moral_value || existing.pesanMoral)) || '',
+    500
+  );
+
+  const isPublished =
+    input.is_published !== undefined
+      ? Boolean(input.is_published)
+      : status === 'terbit';
+
+  const isPremium =
+    input.is_premium !== undefined
+      ? Boolean(input.is_premium)
+      : existing && existing.is_premium !== undefined
+      ? Boolean(existing.is_premium)
+      : false;
+
+  const teacherGuide =
+    input.teacher_guide !== undefined
+      ? input.teacher_guide
+      : existing && existing.teacher_guide !== undefined
+      ? existing.teacher_guide
+      : null;
 
   const rawQuizInput =
     input.quizzes !== undefined && input.quizzes !== null
@@ -684,10 +721,16 @@ export function normalizeStoryObject(input, existing = null) {
     (input && input.slug) || (existing && existing.slug) || ''
   );
 
+  const contentText =
+    typeof input.content === 'string' && input.content.trim()
+      ? input.content
+      : pages.map((p) => p.teks).filter(Boolean).join('\n\n');
+
   return {
     id,
     slug,
     user_id: userId,
+    created_by: createdBy,
     author_name: penulis,
     penulis,
     title: judul,
@@ -703,8 +746,13 @@ export function normalizeStoryObject(input, existing = null) {
     cover_url: cover,
     cover,
     coverAlt,
-    moral_value: sanitizeText(input.moral_value || input.pesanMoral || '', 500),
-    pesanMoral: sanitizeText(input.pesanMoral || input.moral_value || '', 500),
+    moral_lesson: moralLesson,
+    moral_value: moralLesson,
+    pesanMoral: moralLesson,
+    is_published: isPublished,
+    is_premium: isPremium,
+    teacher_guide: teacherGuide,
+    content: contentText,
     pages,
     quiz,
     quizzes: quiz,
@@ -713,7 +761,7 @@ export function normalizeStoryObject(input, existing = null) {
     created_at: dibuat,
     diubah,
     updated_at: diubah,
-    sumber: userId ? 'pengguna' : input.sumber || 'pengguna',
+    sumber: userId || createdBy ? 'pengguna' : input.sumber || 'pengguna',
   };
 }
 
@@ -847,19 +895,82 @@ async function buildSupabaseStoryRow(normalizedStory) {
 
   const titleVal = normalizedStory.title || normalizedStory.judul || 'Cerita Tanpa Judul';
   const slugVal = generateStorySlug(titleVal, normalizedStory.slug);
+  const ageVal = normalizedStory.age_category || normalizedStory.age_group || normalizedStory.usia || '4-5 Tahun';
+  const ownerUuid = isValidUuid(normalizedStory.created_by)
+    ? normalizedStory.created_by
+    : isValidUuid(normalizedStory.user_id)
+    ? normalizedStory.user_id
+    : null;
+  const moralVal =
+    normalizedStory.moral_lesson ||
+    normalizedStory.moral_value ||
+    normalizedStory.pesanMoral ||
+    '';
 
   return {
     id: validId,
     slug: slugVal,
-    user_id: isValidUuid(normalizedStory.user_id) ? normalizedStory.user_id : null,
+    user_id: ownerUuid,
+    created_by: ownerUuid,
     author_name: normalizedStory.author_name || normalizedStory.penulis || 'Guru & Orang Tua Bukuna',
     title: titleVal,
     synopsis: normalizedStory.synopsis || normalizedStory.sinopsis || '',
     category: normalizedStory.category || normalizedStory.kategori || 'Petualangan',
-    age_group: normalizedStory.age_group || normalizedStory.usia || '4-5 Tahun',
+    age_group: ageVal,
+    age_category: ageVal,
     cover_url: coverUrl || 'cat-magic-forest',
+    content:
+      normalizedStory.content ||
+      resolvedPages.map((p) => p.teks).filter(Boolean).join('\n\n'),
+    moral_lesson: moralVal,
+    is_published:
+      normalizedStory.is_published !== undefined
+        ? Boolean(normalizedStory.is_published)
+        : normalizedStory.status !== 'draf',
+    is_premium: Boolean(normalizedStory.is_premium),
+    teacher_guide: normalizedStory.teacher_guide || null,
     pages: resolvedPages,
     quizzes: resolvedQuizzes,
+  };
+}
+
+/**
+ * Mengirim upsert/insert ke tabel `public.stories` dengan ketahanan skema:
+ * apabila kolom opsional tertentu belum ada di database Supabase (mis. PGRST204 / column does not exist),
+ * kolom tersebut otomatis dilepas dari payload lalu dicoba ulang.
+ */
+export async function upsertStoryWithSchemaFallback(rawPayload, { isInsertWithoutId = false } = {}) {
+  const payload = { ...rawPayload };
+  if (isInsertWithoutId) {
+    delete payload.id;
+  }
+
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const query = isInsertWithoutId
+      ? supabase.from('stories').insert(payload).select('*').maybeSingle()
+      : supabase.from('stories').upsert(payload, { onConflict: 'id' }).select('*').maybeSingle();
+
+    const { data, error } = await query;
+    if (!error) {
+      return { data, error: null };
+    }
+
+    const msg = String(error.message || '');
+    const pgrstMatch = msg.match(/Could not find the '([^']+)' column/i);
+    const pgMatch = msg.match(/column "([^"]+)" of relation "stories" does not exist/i);
+    const missingCol = (pgrstMatch && pgrstMatch[1]) || (pgMatch && pgMatch[1]);
+
+    if (missingCol && Object.prototype.hasOwnProperty.call(payload, missingCol)) {
+      delete payload[missingCol];
+      continue;
+    }
+
+    return { data: null, error };
+  }
+
+  return {
+    data: null,
+    error: new Error('Gagal menyimpan cerita ke tabel public.stories Supabase.'),
   };
 }
 
@@ -945,21 +1056,14 @@ export async function createStory(storyData) {
   ];
   notifyStoryStorageChanged();
 
-  const { data, error } = await supabase
-    .from('stories')
-    .upsert(rowPayload, { onConflict: 'id' })
-    .select('*')
-    .maybeSingle();
+  const { data, error } = await upsertStoryWithSchemaFallback(rowPayload);
 
   if (error) {
-    // Jika kolom id di tabel stories Supabase bertipe UUID murni dan menolak string non-UUID,
-    // kirim ulang tanpa properti `id` agar Supabase menghasilkan UUID otomatis
-    const { id: _ignoredId, ...payloadWithoutId } = rowPayload;
-    const { data: retryData, error: retryError } = await supabase
-      .from('stories')
-      .insert(payloadWithoutId)
-      .select('*')
-      .maybeSingle();
+    // Jika kolom id di tabel stories Supabase menolak nilai UUID manual tertentu, coba insert tanpa id
+    const { data: retryData, error: retryError } = await upsertStoryWithSchemaFallback(
+      rowPayload,
+      { isInsertWithoutId: true }
+    );
 
     if (retryError) {
       throw new Error(
@@ -1025,11 +1129,7 @@ export async function updateStory(id, storyData) {
   ];
   notifyStoryStorageChanged();
 
-  const { data, error } = await supabase
-    .from('stories')
-    .upsert(rowPayload, { onConflict: 'id' })
-    .select('*')
-    .maybeSingle();
+  const { data, error } = await upsertStoryWithSchemaFallback(rowPayload);
 
   if (error) {
     throw new Error(

@@ -7,6 +7,9 @@ import {
   AlertCircle,
   BookOpen,
   Sparkles,
+  Crown,
+  Lock,
+  LogIn,
 } from 'lucide-react';
 import Logo from '../components/Logo';
 import Navigation from '../components/Navigation';
@@ -22,6 +25,7 @@ import {
   isValidUuid,
   generateStorySlug,
 } from '../services/storyStorage';
+import { FREE_CUSTOM_STORY_LIMIT } from '../utils/planTier';
 
 const WORKING_DRAFT_KEY = 'bukuna_working_draft_id_v1';
 
@@ -61,6 +65,11 @@ export default function CreateStory({ editStoryId = null }) {
   const navigate = useNavigate();
   const {
     user,
+    isDemoMode,
+    hasPremiumGeneral,
+    userCreatedStoriesCount,
+    canCreateCustomStory,
+    openPricingModal,
     createUserStory,
     updateUserStory,
     showToast,
@@ -112,10 +121,17 @@ export default function CreateStory({ editStoryId = null }) {
       const validId = isValidUuid(dataToSave.id) ? dataToSave.id : generateUuid();
       const safeTitle = (dataToSave.judul || '').trim() || 'Draf Cerita Baru';
       const safeSlug = generateStorySlug(safeTitle, dataToSave.slug);
+      const ownerId =
+        dataToSave.created_by ||
+        dataToSave.user_id ||
+        (user && !user.isDemo ? user.id : null);
       const payload = {
         ...dataToSave,
         id: validId,
         slug: safeSlug,
+        created_by: ownerId,
+        user_id: ownerId,
+        is_published: nextStatus === 'terbit',
         judul: safeTitle,
         status: nextStatus,
         penulis: dataToSave.penulis || (user && user.name) || 'Guru & Orang Tua Bukuna',
@@ -153,10 +169,16 @@ export default function CreateStory({ editStoryId = null }) {
     [user, hasSavedOnce, updateUserStory, createUserStory, editStoryId]
   );
 
+  const isQuotaBlocked =
+    Boolean(!editStoryId && user && !canCreateCustomStory && !hasSavedOnce);
+  const needsLoginForSupabase = Boolean(!isDemoMode && !user);
+
   // Autosave draf berkala saat pengguna mengetik atau mengubah gambar
   const { lastSavedAt, isSaving, autosaveError } = useAutosave({
     data: storyData,
     isDirty:
+      !isQuotaBlocked &&
+      !needsLoginForSupabase &&
       isDirty &&
       Boolean(
         (storyData.judul && storyData.judul.trim()) ||
@@ -168,7 +190,7 @@ export default function CreateStory({ editStoryId = null }) {
         forceStatus: editStoryId ? currentData.status : 'draf',
       }),
     intervalMs: 3000,
-    enabled: true,
+    enabled: !isQuotaBlocked && !needsLoginForSupabase,
   });
 
   const handleFieldChange = (field, value) => {
@@ -357,7 +379,7 @@ export default function CreateStory({ editStoryId = null }) {
           <button
             type="button"
             onClick={handleBackClick}
-            className="min-h-[44px] px-3.5 py-2 rounded-full bg-[#005E5C]/90 hover:bg-[#1FAFAA] text-white hover:text-[#052625] font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors cursor-pointer border border-[#1FAFAA]/50"
+            className="min-h-[44px] px-3.5 py-2 rounded-full bg-white hover:bg-[#E0F2FE] text-[#1574FF] font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer border-2 border-[#DBEAFE]"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Cerita Saya</span>
@@ -368,8 +390,8 @@ export default function CreateStory({ editStoryId = null }) {
 
         {/* Status Autosave & Tombol Cepat Simpan Draf */}
         <div className="flex items-center gap-2.5">
-          <div className=" sub-help hidden sm:flex items-center gap-1.5 text-[#FFE9B0] bg-[#005E5C]/90 px-3 py-1.5 rounded-full border border-[#1FAFAA]/40">
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#1FAFAA]" />
+          <div className="sub-help hidden sm:flex items-center gap-1.5 text-[#1E293B] bg-white px-3 py-1.5 rounded-full border-2 border-[#DBEAFE] shadow-sm">
+            <CheckCircle2 className="w-3.5 h-3.5 text-[#00D614]" />
             <span>
               {isSaving
                 ? 'Menyimpan otomatis...'
@@ -382,7 +404,7 @@ export default function CreateStory({ editStoryId = null }) {
           <button
             type="button"
             onClick={handleSaveAsDraft}
-            className="min-h-[44px] px-4 py-2 rounded-full bg-[#1FAFAA] hover:bg-[#159A95] text-[#052625] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-colors cursor-pointer"
           >
             <Save className="w-4 h-4" />
             <span>Simpan Draf</span>
@@ -392,13 +414,31 @@ export default function CreateStory({ editStoryId = null }) {
 
       <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 pt-2 pb-8">
         {/* Judul Halaman & Stepper 3 Langkah */}
-        <div className="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-[#005E5C]/85 border-2 border-[#1FAFAA]/50 rounded-[28px] p-4 sm:p-5 shadow-xl">
+        <div className="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white border-2 border-[#DBEAFE] rounded-[28px] p-4 sm:p-5 shadow-lg">
           <div>
-            <span className="sub-label inline-flex items-center gap-1.5 uppercase tracking-wider text-[#FFE9B0]">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{editStoryId ? 'Mode Edit Cerita' : 'Buat & Unggah Cerita Sendiri'}</span>
-            </span>
-            <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-[#FFE9B0]">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <span className="sub-label inline-flex items-center gap-1.5 uppercase tracking-wider text-[#FF4817] font-extrabold">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{editStoryId ? 'Mode Edit Cerita' : 'Buat & Unggah Cerita Sendiri'}</span>
+              </span>
+              {user && (
+                <span
+                  className={`px-3 py-0.5 rounded-full text-xs font-extrabold inline-flex items-center gap-1 ${
+                    hasPremiumGeneral
+                      ? 'bg-[#FFF200] text-[#1E293B] border border-[#FDE047]'
+                      : 'bg-[#E0F2FE] text-[#1574FF] border border-[#93C5FD]'
+                  }`}
+                >
+                  <Crown className="w-3 h-3 text-[#FF4817]" />
+                  <span>
+                    {hasPremiumGeneral
+                      ? 'Tak Terbatas (Premium)'
+                      : `Kuota Gratis: ${userCreatedStoriesCount}/${FREE_CUSTOM_STORY_LIMIT} Cerita`}
+                  </span>
+                </span>
+              )}
+            </div>
+            <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-[#1574FF]">
               {storyData.judul && storyData.judul.trim()
                 ? storyData.judul
                 : editStoryId
@@ -408,113 +448,176 @@ export default function CreateStory({ editStoryId = null }) {
           </div>
 
           {/* Indikator 3 Langkah Wizard */}
-          <div className="flex flex-wrap items-center gap-2">
-            {stepsInfo.map((s) => {
-              const active = step === s.num;
-              const completed = step > s.num;
-              return (
-                <button
-                  key={s.num}
-                  type="button"
-                  onClick={() => goToStep(s.num)}
-                  className={`min-h-[42px] px-4 py-2 rounded-full font-heading font-extrabold text-xs sm:text-sm transition-all cursor-pointer border-2 ${
-                    active
-                      ? 'bg-[#E07030] border-[#FFE9B0] text-white shadow-md'
-                      : completed
-                      ? 'bg-[#1FAFAA] border-transparent text-[#052625]'
-                      : 'bg-[#062D2C]/80 border-white/20 text-white/85 hover:text-white'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              );
-            })}
-          </div>
+          {!isQuotaBlocked && !needsLoginForSupabase && (
+            <div className="flex flex-wrap items-center gap-2">
+              {stepsInfo.map((s) => {
+                const active = step === s.num;
+                const completed = step > s.num;
+                return (
+                  <button
+                    key={s.num}
+                    type="button"
+                    onClick={() => goToStep(s.num)}
+                    className={`min-h-[42px] px-4 py-2 rounded-full font-heading font-extrabold text-xs sm:text-sm transition-all cursor-pointer border-2 ${
+                      active
+                        ? 'bg-[#FF4817] border-[#FFF200] text-white shadow-md'
+                        : completed
+                        ? 'bg-[#00D614] border-transparent text-white'
+                        : 'bg-[#DBEAFE] border-transparent text-[#1E293B] hover:bg-[#BFDBFE]'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Pesan Error Kuota Penyimpanan jika ada */}
-        {(quotaError || autosaveError) && (
-          <div
-            role="alert"
-            className="mb-5 rounded-2xl bg-red-500/20 border-2 border-red-300 px-4 py-3 text-sm font-bold text-white flex items-center gap-2.5"
-          >
-            <AlertCircle className="w-5 h-5 text-[#FFE9B0] shrink-0" />
-            <span>{quotaError || autosaveError}</span>
+        {/* Gerbang Masuk atau Batas Kuota Paket Gratis */}
+        {needsLoginForSupabase ? (
+          <div className="bg-white border-2 border-[#DBEAFE] rounded-[32px] p-8 text-center shadow-xl max-w-xl mx-auto my-6">
+            <LogIn className="w-12 h-12 text-[#1574FF] mx-auto mb-3" />
+            <h2 className="font-heading font-extrabold text-2xl text-[#1574FF]">
+              Masuk Akun untuk Membuat Cerita
+            </h2>
+            <p className="sub-section text-[#475569] mt-2">
+              Silakan masuk terlebih dahulu agar cerita buatanmu tersimpan aman ke akunmu di Bukuna.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/masuk')}
+              className="mt-6 min-h-[48px] px-7 py-3 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-base shadow-lg inline-flex items-center gap-2 cursor-pointer"
+            >
+              <LogIn className="w-5 h-5" />
+              <span>Masuk ke Akun</span>
+            </button>
           </div>
-        )}
-
-        {/* Konten Langkah 1: Info Cerita */}
-        {step === 1 && (
-          <StoryInfoForm
-            storyData={storyData}
-            onChangeField={handleFieldChange}
-            errors={errors}
-            onNextStep={() => goToStep(2)}
-          />
-        )}
-
-        {/* Konten Langkah 2: Halaman Cerita (Daftar Halaman di Kiri + Editor Halaman di Kanan) */}
-        {step === 2 && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-4">
-              <PageList
-                pages={storyData.pages}
-                activePageIndex={activePageIndex}
-                storyCover={storyData.cover}
-                onSelectPage={(idx) => setActivePageIndex(idx)}
-                onAddPage={handleAddPage}
-                onDuplicatePage={handleDuplicatePage}
-                onDeletePage={handleDeletePage}
-                onMovePage={handleMovePage}
-              />
+        ) : isQuotaBlocked ? (
+          <div className="bg-white border-4 border-[#FF40E9] rounded-[32px] p-6 sm:p-10 text-center shadow-2xl max-w-2xl mx-auto my-4">
+            <div className="w-16 h-16 rounded-full bg-[#FF4817] text-white flex items-center justify-center mx-auto mb-4 border-2 border-[#FFF200] shadow-lg">
+              <Lock className="w-8 h-8" />
             </div>
+            <span className="sub-chip px-3.5 py-1 rounded-full bg-[#FFF200] text-[#1E293B] border border-[#FDE047]">
+              Kuota Paket General (Gratis): {userCreatedStoriesCount} / {FREE_CUSTOM_STORY_LIMIT} Cerita
+            </span>
+            <h2 className="mt-3 font-heading font-extrabold text-2xl sm:text-3xl text-[#1574FF]">
+              Batas 2 Cerita Paket Gratis Tercapai
+            </h2>
+            <p className="sub-section text-[#475569] mt-2">
+              Akun General (Gratis) dapat membuat maksimal 2 cerita buatan sendiri. Upgrade ke <strong className="text-[#1574FF]">Premium General</strong> atau <strong className="text-[#FF40E9]">Premium Khusus Guru</strong> untuk membuat cerita tanpa batas, lengkap dengan Audio Storybook &amp; Personalisasi Nama Anak!
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  openPricingModal(
+                    'Upgrade ke Premium General atau Premium Khusus Guru untuk membuat cerita tanpa batas!'
+                  )
+                }
+                className="min-h-[50px] px-7 py-3 rounded-full bg-[#FF40E9] hover:bg-[#E028CC] text-white border-2 border-[#FFF200] font-heading font-extrabold text-base shadow-xl inline-flex items-center gap-2 cursor-pointer"
+              >
+                <Crown className="w-5 h-5 text-[#FFF200]" />
+                <span>Upgrade ke Bukuna Premium</span>
+              </button>
 
-            <div className="lg:col-span-8">
-              <PageEditor
-                page={storyData.pages[activePageIndex] || storyData.pages[0]}
-                pageIndex={activePageIndex}
-                totalPages={storyData.pages.length}
-                storyTitle={storyData.judul}
-                onUpdatePageField={handleUpdatePageField}
-                onSelectPage={(idx) => setActivePageIndex(idx)}
-                onAddPage={handleAddPage}
-                onPrevStep={() => goToStep(1)}
-                onNextStep={() => goToStep(3)}
-              />
+              <button
+                type="button"
+                onClick={() => navigate('/cerita-saya')}
+                className="min-h-[50px] px-6 py-3 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] font-heading font-extrabold text-base shadow-md inline-flex items-center gap-2 cursor-pointer"
+              >
+                <BookOpen className="w-5 h-5" />
+                <span>Kelola Cerita Saya</span>
+              </button>
             </div>
           </div>
-        )}
+        ) : (
+          <>
+            {/* Pesan Error Kuota Penyimpanan jika ada */}
+            {(quotaError || autosaveError) && (
+              <div
+                role="alert"
+                className="mb-5 rounded-2xl bg-[#FEE2E2] border-2 border-[#FCA5A5] px-4 py-3 text-sm font-bold text-[#B91C1C] flex items-center gap-2.5"
+              >
+                <AlertCircle className="w-5 h-5 text-[#DC2626] shrink-0" />
+                <span>{quotaError || autosaveError}</span>
+              </div>
+            )}
 
-        {/* Konten Langkah 3: Pratinjau, Kuis & Simpan */}
-        {step === 3 && (
-          <StoryPreview
-            storyData={storyData}
-            onChangeQuiz={(nextQuiz) => handleFieldChange('quiz', nextQuiz)}
-            onNotify={showToast}
-            onPrevStep={() => goToStep(2)}
-            onSaveDraft={handleSaveAsDraft}
-            onPublish={handlePublishStory}
-            isSaving={isSaving}
-          />
+            {/* Konten Langkah 1: Info Cerita */}
+            {step === 1 && (
+              <StoryInfoForm
+                storyData={storyData}
+                onChangeField={handleFieldChange}
+                errors={errors}
+                onNextStep={() => goToStep(2)}
+              />
+            )}
+
+            {/* Konten Langkah 2: Halaman Cerita (Daftar Halaman di Kiri + Editor Halaman di Kanan) */}
+            {step === 2 && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div className="lg:col-span-4">
+                  <PageList
+                    pages={storyData.pages}
+                    activePageIndex={activePageIndex}
+                    storyCover={storyData.cover}
+                    onSelectPage={(idx) => setActivePageIndex(idx)}
+                    onAddPage={handleAddPage}
+                    onDuplicatePage={handleDuplicatePage}
+                    onDeletePage={handleDeletePage}
+                    onMovePage={handleMovePage}
+                  />
+                </div>
+
+                <div className="lg:col-span-8">
+                  <PageEditor
+                    page={storyData.pages[activePageIndex] || storyData.pages[0]}
+                    pageIndex={activePageIndex}
+                    totalPages={storyData.pages.length}
+                    storyTitle={storyData.judul}
+                    onUpdatePageField={handleUpdatePageField}
+                    onSelectPage={(idx) => setActivePageIndex(idx)}
+                    onAddPage={handleAddPage}
+                    onPrevStep={() => goToStep(1)}
+                    onNextStep={() => goToStep(3)}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Konten Langkah 3: Pratinjau, Kuis & Simpan */}
+            {step === 3 && (
+              <StoryPreview
+                storyData={storyData}
+                onChangeQuiz={(nextQuiz) => handleFieldChange('quiz', nextQuiz)}
+                onNotify={showToast}
+                onPrevStep={() => goToStep(2)}
+                onSaveDraft={handleSaveAsDraft}
+                onPublish={handlePublishStory}
+                isSaving={isSaving}
+              />
+            )}
+          </>
         )}
       </main>
 
       {/* Dialog Konfirmasi Keluar Jika Belum Disimpan */}
       {showLeaveConfirm && (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-[#005E5C] border-4 border-[#FFE9B0] rounded-[30px] p-6 shadow-2xl text-center">
-            <BookOpen className="w-12 h-12 text-[#FFE9B0] mx-auto mb-2" />
-            <h3 className="font-heading font-extrabold text-2xl text-[#FFE9B0]">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white border-4 border-[#1574FF] rounded-[30px] p-6 shadow-2xl text-center">
+            <BookOpen className="w-12 h-12 text-[#1574FF] mx-auto mb-2" />
+            <h3 className="font-heading font-extrabold text-2xl text-[#1574FF]">
               Simpan Perubahan Dulu?
             </h3>
-            <p className="mt-2 text-sm font-semibold text-white/90">
+            <p className="mt-2 text-sm font-semibold text-[#475569]">
               Kamu memiliki perubahan cerita yang belum disimpan. Ingin menyimpannya sebagai draf sebelum keluar?
             </p>
             <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setShowLeaveConfirm(false)}
-                className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-full bg-white/15 text-white font-bold text-xs sm:text-sm cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-[#1E293B] font-bold text-xs sm:text-sm cursor-pointer"
               >
                 Lanjut Menulis
               </button>
@@ -524,7 +627,7 @@ export default function CreateStory({ editStoryId = null }) {
                   setShowLeaveConfirm(false);
                   navigate('/cerita-saya');
                 }}
-                className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-full bg-red-500/20 border border-red-300 text-red-300 font-bold text-xs sm:text-sm cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-full bg-[#FEE2E2] hover:bg-[#FECACA] border border-[#FCA5A5] text-[#B91C1C] font-bold text-xs sm:text-sm cursor-pointer"
               >
                 Keluar Tanpa Simpan
               </button>
@@ -534,7 +637,7 @@ export default function CreateStory({ editStoryId = null }) {
                   setShowLeaveConfirm(false);
                   handleSaveAsDraft();
                 }}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2 rounded-full bg-[#E07030] text-white font-heading font-extrabold text-xs sm:text-sm cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-5 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-xs sm:text-sm cursor-pointer shadow-sm"
               >
                 Simpan Draf
               </button>
