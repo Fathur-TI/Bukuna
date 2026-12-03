@@ -279,6 +279,9 @@ export default function AdminDashboardPage() {
 
     setStoryForm({
       id: story.id,
+      created_by: story.created_by || null,
+      author_name: story.author_name || story.penulis || 'Guru & Orang Tua Bukuna',
+      quizzes: story.quizzes || story.quiz || null,
       title: story.judul || story.title || '',
       slug: story.slug || story.id || '',
       category: story.kategori || story.category || 'Petualangan',
@@ -460,31 +463,48 @@ export default function AdminDashboardPage() {
     const prevTier = prof.plan_tier || PLAN_TIERS.FREE;
 
     setUpdatingPlanUserId(prof.id);
-    setProfilesList((prev) =>
-      prev.map((item) =>
-        item.id === prof.id ? { ...item, plan_tier: nextTier } : item
-      )
-    );
 
     try {
       const res = await updateUserPlanTier(prof.id, nextTier);
-      if (!res || !res.ok) {
+      if (!res || !res.ok || !res.profile) {
         setProfilesList((prev) =>
           prev.map((item) =>
             item.id === prof.id ? { ...item, plan_tier: prevTier } : item
           )
         );
-        showToast((res && res.error) || 'Gagal memperbarui paket pengguna.');
+        showToast(
+          (res && res.error) ||
+            'Gagal memperbarui paket pengguna: perubahan ditolak oleh database.',
+          'error'
+        );
         return;
       }
 
-      if (user && prof.id === user.id && refreshUserProfile) {
-        refreshUserProfile().catch(() => {});
+      const confirmedTier = res.profile.plan_tier || nextTier;
+      setProfilesList((prev) =>
+        prev.map((item) =>
+          item.id === prof.id ? { ...item, plan_tier: confirmedTier } : item
+        )
+      );
+
+      if (user && String(prof.id) === String(user.id) && refreshUserProfile) {
+        await refreshUserProfile().catch(() => {});
       }
 
-      const meta = getPlanMetadata(nextTier);
+      const meta = getPlanMetadata(confirmedTier);
       showToast(
         `Paket "${prof.full_name}" berhasil diubah ke ${meta.name}!`
+      );
+    } catch (err) {
+      setProfilesList((prev) =>
+        prev.map((item) =>
+          item.id === prof.id ? { ...item, plan_tier: prevTier } : item
+        )
+      );
+      showToast(
+        (err && err.message) ||
+          'Terjadi kesalahan saat menyimpan perubahan paket ke database.',
+        'error'
       );
     } finally {
       setUpdatingPlanUserId(null);

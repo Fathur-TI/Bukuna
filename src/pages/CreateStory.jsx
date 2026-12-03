@@ -84,7 +84,14 @@ export default function CreateStory({ editStoryId = null }) {
       const savedDraftId = sessionStorage.getItem(WORKING_DRAFT_KEY);
       if (savedDraftId && isValidUuid(savedDraftId)) {
         const draft = getStoryById(savedDraftId);
-        if (draft && draft.status === 'draf') {
+        if (
+          draft &&
+          draft.status === 'draf' &&
+          user &&
+          user.id &&
+          draft.created_by &&
+          String(draft.created_by) === String(user.id)
+        ) {
           return draft;
         }
       } else if (savedDraftId) {
@@ -121,10 +128,11 @@ export default function CreateStory({ editStoryId = null }) {
       const validId = isValidUuid(dataToSave.id) ? dataToSave.id : generateUuid();
       const safeTitle = (dataToSave.judul || '').trim() || 'Draf Cerita Baru';
       const safeSlug = generateStorySlug(safeTitle, dataToSave.slug);
-      const ownerId =
-        dataToSave.created_by ||
-        dataToSave.user_id ||
-        (user && !user.isDemo ? user.id : null);
+      const ownerId = editStoryId
+        ? dataToSave.created_by || (user && user.id ? user.id : null)
+        : user && user.id
+        ? user.id
+        : null;
       const payload = {
         ...dataToSave,
         id: validId,

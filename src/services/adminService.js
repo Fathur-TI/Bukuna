@@ -726,8 +726,8 @@ export async function fetchAllProfilesForAdmin() {
 /**
  * 7. UBAH PAKET KEANGGOTAAN (`plan_tier`) PENGGUNA OLEH ADMIN
  */
-export async function updateUserPlanTier(profileId, nextPlanTier) {
-  if (!profileId) {
+export async function updateUserPlanTier(userId, nextPlanTier) {
+  if (!userId) {
     return { ok: false, error: 'ID pengguna tidak valid.' };
   }
   const normalizedTier = normalizePlanTier(nextPlanTier);
@@ -735,7 +735,7 @@ export async function updateUserPlanTier(profileId, nextPlanTier) {
   if (isAuthInDemoMode() || !isSupabaseConfigured || !supabase) {
     return {
       ok: true,
-      profile: { id: String(profileId), plan_tier: normalizedTier },
+      profile: { id: String(userId), plan_tier: normalizedTier },
     };
   }
 
@@ -743,7 +743,7 @@ export async function updateUserPlanTier(profileId, nextPlanTier) {
     const { data, error } = await supabase
       .from('profiles')
       .update({ plan_tier: normalizedTier })
-      .eq('id', profileId)
+      .eq('id', userId)
       .select('*')
       .maybeSingle();
 
@@ -752,20 +752,38 @@ export async function updateUserPlanTier(profileId, nextPlanTier) {
         ok: false,
         error:
           error.message ||
-          'Gagal memperbarui paket keanggotaan pengguna di tabel profiles.',
+          'Database menolak perubahan paket keanggotaan pengguna pada tabel profiles.',
+      };
+    }
+
+    // Jika 0 baris terubah (biasanya karena ditolak kebijakan RLS UPDATE pada tabel `profiles`)
+    if (!data) {
+      return {
+        ok: false,
+        error:
+          'Database menolak perubahan paket (kebijakan RLS pada tabel profiles memblokir update atau akun pengguna tidak ditemukan). Pastikan SQL policy Admin UPDATE pada supabase/schema.sql sudah dijalankan.',
+      };
+    }
+
+    const savedTier = normalizePlanTier(data.plan_tier);
+    if (savedTier !== normalizedTier) {
+      return {
+        ok: false,
+        error:
+          'Database menahan perubahan plan_tier (pastikan akun Anda memiliki role ADMIN pada tabel profiles).',
       };
     }
 
     return {
       ok: true,
-      profile: data
-        ? { ...data, plan_tier: normalizePlanTier(data.plan_tier) }
-        : { id: String(profileId), plan_tier: normalizedTier },
+      profile: { ...data, plan_tier: savedTier },
     };
   } catch (err) {
     return {
       ok: false,
-      error: (err && err.message) || 'Terjadi kendala saat memperbarui paket pengguna.',
+      error:
+        (err && err.message) ||
+        'Terjadi kendala jaringan atau izin database saat memperbarui paket pengguna.',
     };
   }
 }

@@ -21,6 +21,7 @@ export default function FinishStoryPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const {
+    user,
     getAnyStoryById,
     isFavorite,
     toggleFavorite,
@@ -34,7 +35,13 @@ export default function FinishStoryPage() {
   const story = getAnyStoryById(id);
   const fav = isFavorite(story.id);
   const inCol = isInCollection(story.id);
-  const isUserStory = story.sumber === 'pengguna';
+  const isUserStory = Boolean(
+    user &&
+      user.id &&
+      story &&
+      story.created_by &&
+      String(story.created_by) === String(user.id)
+  );
   const hasQuiz = hasQuizForStory ? hasQuizForStory(story.id) : false;
 
   const handleShare = async () => {

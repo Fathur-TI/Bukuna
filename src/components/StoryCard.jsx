@@ -27,10 +27,16 @@ function computeDeterministicColorIndex(idStr) {
  * - Badge "+ Kuis", badge "Buatanku", dan badge mahkota PREMIUM (jika is_premium === true)
  */
 export default function StoryCard({ story, showProgress = false, colorIndex = null }) {
-  const { isFavorite, toggleFavorite, getStoryProgress, hasQuizForStory } = useBukuna();
+  const { user, isFavorite, toggleFavorite, getStoryProgress, hasQuizForStory } = useBukuna();
   const fav = isFavorite(story.id);
   const progress = getStoryProgress(story.id);
-  const isUserStory = story.sumber === 'pengguna';
+  const isUserStory = Boolean(
+    user &&
+      user.id &&
+      story &&
+      story.created_by &&
+      String(story.created_by) === String(user.id)
+  );
   const hasQuiz = hasQuizForStory ? hasQuizForStory(story.id) : false;
   const isPremiumStory = Boolean(story && story.is_premium);
 

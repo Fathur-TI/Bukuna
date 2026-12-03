@@ -62,7 +62,13 @@ export default function StoryDetailPage() {
   const fav = isFavorite(story.id);
   const inCol = isInCollection(story.id);
   const progress = getStoryProgress(story.id);
-  const isUserStory = story.sumber === 'pengguna';
+  const isUserStory = Boolean(
+    user &&
+      user.id &&
+      story &&
+      story.created_by &&
+      String(story.created_by) === String(user.id)
+  );
   const hasQuiz = hasQuizForStory ? hasQuizForStory(story.id) : false;
   const teacherGuide = getTeacherGuideForStory(story);
 

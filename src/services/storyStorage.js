@@ -761,7 +761,7 @@ export function normalizeStoryObject(input, existing = null) {
     created_at: dibuat,
     diubah,
     updated_at: diubah,
-    sumber: userId || createdBy ? 'pengguna' : input.sumber || 'pengguna',
+    sumber: createdBy ? 'pengguna' : 'katalog',
   };
 }
 
@@ -896,11 +896,22 @@ async function buildSupabaseStoryRow(normalizedStory) {
   const titleVal = normalizedStory.title || normalizedStory.judul || 'Cerita Tanpa Judul';
   const slugVal = generateStorySlug(titleVal, normalizedStory.slug);
   const ageVal = normalizedStory.age_category || normalizedStory.age_group || normalizedStory.usia || '4-5 Tahun';
-  const ownerUuid = isValidUuid(normalizedStory.created_by)
+  let ownerUuid = isValidUuid(normalizedStory.created_by)
     ? normalizedStory.created_by
     : isValidUuid(normalizedStory.user_id)
     ? normalizedStory.user_id
     : null;
+
+  if (!ownerUuid && supabase && supabase.auth) {
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      if (authData && authData.user && isValidUuid(authData.user.id)) {
+        ownerUuid = authData.user.id;
+      }
+    } catch {
+      // Abaikan jika sesi tidak tersedia
+    }
+  }
   const moralVal =
     normalizedStory.moral_lesson ||
     normalizedStory.moral_value ||
@@ -1678,8 +1689,10 @@ export async function importStoryFromJson(jsonInput, currentUser = null) {
     });
   }
 
+  const importerId = (currentUser && currentUser.id) || null;
   const saved = await createStory({
-    user_id: (currentUser && currentUser.id) || rawStory.user_id || null,
+    created_by: importerId,
+    user_id: importerId,
     author_name:
       (currentUser && (currentUser.nama_akun || currentUser.nama || currentUser.name)) ||
       rawStory.author_name ||

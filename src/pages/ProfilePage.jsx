@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   Heart,
@@ -54,6 +54,8 @@ export default function ProfilePage() {
   const {
     user,
     isAdmin,
+    isDemoMode,
+    refreshUserProfile,
     planTier,
     planLabel,
     stories,
@@ -66,6 +68,13 @@ export default function ProfilePage() {
   } = useBukuna();
 
   const [activeSection, setActiveSection] = useState('riwayat'); // 'riwayat' | 'kuis'
+
+  // Pastikan profil user (`plan_tier`) selalu ditarik ulang dari tabel `profiles` Supabase saat membuka halaman Profil
+  useEffect(() => {
+    if (!isDemoMode && user?.id && refreshUserProfile) {
+      refreshUserProfile().catch(() => {});
+    }
+  }, [isDemoMode, user?.id, refreshUserProfile]);
 
   const historyItems = Object.values(readingHistory)
     .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))

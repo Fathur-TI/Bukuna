@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Crown,
@@ -28,9 +28,17 @@ export default function PricingPlansView({
     planTier,
     isAdmin,
     isDemoMode,
+    refreshUserProfile,
     switchDemoPlanTier,
     showToast,
   } = useBukuna();
+
+  // Tarik ulang baris `profiles` (`select('*')` termasuk `plan_tier`) setiap kali modal/halaman Bukuna Premium dibuka
+  useEffect(() => {
+    if (!isDemoMode && refreshUserProfile) {
+      refreshUserProfile().catch(() => {});
+    }
+  }, [isDemoMode, refreshUserProfile]);
 
   const handleSelectPlan = (plan) => {
     if (!user) {

@@ -25,16 +25,20 @@ import PricingPage from './pages/PricingPage';
 import PricingModal from './components/PricingModal';
 
 function ToastNotification() {
-  const { toastMessage } = useBukuna();
+  const { toastMessage, toastType } = useBukuna();
   if (!toastMessage) return null;
+
+  const isError = toastType === 'error';
 
   return (
     <div
-      role="status"
-      aria-live="polite"
-      className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-[#1574FF] border-2 border-[#FFF200] text-white font-heading font-bold text-sm shadow-2xl flex items-center gap-2"
+      role={isError ? 'alert' : 'status'}
+      aria-live={isError ? 'assertive' : 'polite'}
+      className={`fixed top-4 left-1/2 -translate-x-1/2 z-[70] max-w-[92vw] sm:max-w-xl px-5 py-2.5 rounded-3xl border-2 border-[#FFF200] text-white font-heading font-bold text-sm shadow-2xl flex items-center gap-2 ${
+        isError ? 'bg-[#DC2626]' : 'bg-[#1574FF]'
+      }`}
     >
-      <span>✨</span>
+      <span className="shrink-0">{isError ? '⚠️' : '✨'}</span>
       <span>{toastMessage}</span>
     </div>
   );

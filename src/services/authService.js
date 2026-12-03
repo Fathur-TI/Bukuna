@@ -162,6 +162,7 @@ function buildNormalizedUser(authUser, profileRow = null) {
     created_at: dibuat,
     avatar: meta.avatar || 'orange-cat',
     isDemo: false,
+    _profileSynced: Boolean(profileRow),
   };
 }
 
@@ -189,7 +190,8 @@ export function setDemoUserPlanTier(nextTier) {
 }
 
 /**
- * Mengambil atau membuat baris profil pengguna dari tabel `public.profiles`
+ * Mengambil atau membuat baris profil pengguna terbaru (`select('*')` termasuk `plan_tier`)
+ * langsung dari tabel `public.profiles` Supabase (tanpa mengandalkan cache localStorage).
  */
 export async function fetchOrEnsureProfile(authUser, fallbackName = '') {
   if (!supabase || !authUser || !authUser.id) {
@@ -205,6 +207,22 @@ export async function fetchOrEnsureProfile(authUser, fallbackName = '') {
 
     if (!selectErr && existingProfile) {
       return buildNormalizedUser(authUser, existingProfile);
+    }
+
+    // Jika query pertama gagal karena kendala sesaat (mis. pergantian token), coba tarik ulang 1x
+    if (selectErr) {
+      const { data: retryProfile, error: retryErr } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', authUser.id)
+        .maybeSingle();
+
+      if (!retryErr && retryProfile) {
+        return buildNormalizedUser(authUser, retryProfile);
+      }
+
+      // Jangan melakukan INSERT bila SELECT error agar tidak menimpa plan_tier yang sudah ada di DB
+      return buildNormalizedUser(authUser, null);
     }
 
     const meta = authUser.user_metadata || {};
@@ -229,31 +247,31 @@ export async function fetchOrEnsureProfile(authUser, fallbackName = '') {
       return buildNormalizedUser(authUser, insertedProfile);
     }
 
-    return buildNormalizedUser(authUser, {
-      id: authUser.id,
-      nama_akun: candidateName,
-      peran: 'guru',
-      role: 'GURU',
-    });
+    // Jika gagal insert (mis. baris sudah dibuat oleh trigger handle_new_bukuna_user), tarik ulang baris asli
+    const { data: refetchedProfile } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', authUser.id)
+      .maybeSingle();
+
+    if (refetchedProfile) {
+      return buildNormalizedUser(authUser, refetchedProfile);
+    }
+
+    return buildNormalizedUser(authUser, null);
   } catch {
-    return buildNormalizedUser(authUser);
+    return buildNormalizedUser(authUser, null);
   }
 }
 
 /**
- * 1. AMBIL SESI PENGGUNA SAAT INI
+ * 1. AMBIL SESI PENGGUNA SAAT INI (Selalu menarik ulang `select('*')` dari tabel `profiles` Supabase)
  */
 export async function getCurrentSessionUser() {
-  // Bersihkan key legacy lama jika Supabase sudah dikonfigurasi agar akun statis "Ibu Guru Rina" tidak muncul lagi
+  // Bersihkan key legacy lama jika Supabase sudah dikonfigurasi agar cache profil lama di localStorage tidak dipakai
   if (isSupabaseConfigured) {
     try {
-      const legacyRaw = localStorage.getItem('bukuna_user_v1');
-      if (legacyRaw) {
-        const parsed = JSON.parse(legacyRaw);
-        if (parsed && (parsed.id === 'usr-1' || parsed.id === 'usr-demo')) {
-          localStorage.removeItem('bukuna_user_v1');
-        }
-      }
+      localStorage.removeItem('bukuna_user_v1');
     } catch {
       // Abaikan
     }

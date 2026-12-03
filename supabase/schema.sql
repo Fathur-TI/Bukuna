@@ -68,13 +68,15 @@ ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT ON TABLE public.profiles TO anon, authenticated;
-GRANT INSERT (id, nama_akun, full_name) ON TABLE public.profiles TO authenticated;
-GRANT UPDATE (nama_akun, full_name, plan_tier) ON TABLE public.profiles TO authenticated;
+GRANT INSERT ON TABLE public.profiles TO authenticated;
+GRANT UPDATE ON TABLE public.profiles TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_bukuna_admin() TO anon, authenticated;
 
 DROP POLICY IF EXISTS "Pengguna hanya dapat membaca profilnya sendiri" ON public.profiles;
 DROP POLICY IF EXISTS "Profil publik dapat dibaca untuk menampilkan nama penulis ulasan" ON public.profiles;
 DROP POLICY IF EXISTS "Pengguna hanya dapat membuat profilnya sendiri dengan peran guru" ON public.profiles;
 DROP POLICY IF EXISTS "Pengguna hanya dapat mengubah profilnya sendiri tanpa mengubah peran" ON public.profiles;
+DROP POLICY IF EXISTS "Admin dapat mengubah seluruh profil pengguna" ON public.profiles;
 
 CREATE POLICY "Profil publik dapat dibaca untuk menampilkan nama penulis ulasan"
   ON public.profiles
@@ -96,10 +98,15 @@ CREATE POLICY "Pengguna hanya dapat mengubah profilnya sendiri tanpa mengubah pe
   ON public.profiles
   FOR UPDATE
   TO authenticated
-  USING (auth.uid() = id OR public.is_bukuna_admin())
-  WITH CHECK (
-    auth.uid() = id OR public.is_bukuna_admin()
-  );
+  USING (auth.uid() = id)
+  WITH CHECK (auth.uid() = id);
+
+CREATE POLICY "Admin dapat mengubah seluruh profil pengguna"
+  ON public.profiles
+  FOR UPDATE
+  TO authenticated
+  USING (public.is_bukuna_admin())
+  WITH CHECK (public.is_bukuna_admin());
 
 CREATE OR REPLACE FUNCTION public.sync_and_protect_profile_columns()
 RETURNS TRIGGER

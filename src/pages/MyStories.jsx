@@ -31,6 +31,7 @@ export default function MyStories() {
   const navigate = useNavigate();
   const importInputRef = useRef(null);
   const {
+    user,
     myStories,
     hasPremiumGeneral,
     userCreatedStoriesCount,
@@ -305,9 +306,16 @@ export default function MyStories() {
                             )}
                         </div>
 
-                        <span className="sub-chip px-3 py-1 rounded-full bg-[#FF4817] text-white shadow-md">
-                          Buatanku
-                        </span>
+                        {Boolean(
+                          user &&
+                            user.id &&
+                            story.created_by &&
+                            String(story.created_by) === String(user.id)
+                        ) && (
+                          <span className="sub-chip px-3 py-1 rounded-full bg-[#FF4817] text-white shadow-md">
+                            Buatanku
+                          </span>
+                        )}
                       </div>
                     </div>
 

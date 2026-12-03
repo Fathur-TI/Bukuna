@@ -159,22 +159,19 @@ export function BukunaProvider({ children }) {
   // Daftar seluruh cerita yang tersimpan di tabel `public.stories` Supabase
   const [allSupabaseStories, setAllSupabaseStories] = useState(() => getMyStories());
 
-  // Filter `myStories` untuk halaman "Cerita Saya" (/cerita-saya):
-  // Jika user login di Supabase, tampilkan cerita yang dibuat oleh user tersebut (`created_by` / `user_id`)
+  // Filter `myStories` untuk halaman "Cerita Saya" (/cerita-saya) & perhitungan kuota paket:
+  // Hanya menampilkan cerita yang kolom `created_by`-nya cocok dengan `user.id` yang sedang login.
   const myStories = useMemo(() => {
-    if (isDemoMode) {
-      return allSupabaseStories;
-    }
     if (!user || !user.id) {
       return [];
     }
     return allSupabaseStories.filter(
       (s) =>
         s &&
-        (String(s.created_by || '') === String(user.id) ||
-          String(s.user_id || '') === String(user.id))
+        Boolean(s.created_by) &&
+        String(s.created_by) === String(user.id)
     );
-  }, [allSupabaseStories, user, isDemoMode]);
+  }, [allSupabaseStories, user]);
 
   // Informasi Paket Keanggotaan Aktif (`FREE`, `PREMIUM_GENERAL`, `PREMIUM_GURU`, atau `ADMIN`)
   const effectivePlan = useMemo(() => getEffectivePlanInfo(user), [user]);
@@ -187,22 +184,54 @@ export function BukunaProvider({ children }) {
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
   const [pricingModalReason, setPricingModalReason] = useState('');
 
-  const openPricingModal = useCallback((reason = '') => {
-    setPricingModalReason(typeof reason === 'string' ? reason : '');
-    setPricingModalOpen(true);
-  }, []);
-
-  const closePricingModal = useCallback(() => {
-    setPricingModalOpen(false);
-    setPricingModalReason('');
+  const applyLatestUserState = useCallback((nextUser) => {
+    if (!nextUser) {
+      setUser(null);
+      return;
+    }
+    setUser((prev) => {
+      if (
+        prev &&
+        prev.id === nextUser.id &&
+        prev._profileSynced &&
+        nextUser._profileSynced === false
+      ) {
+        return {
+          ...nextUser,
+          plan_tier: prev.plan_tier,
+          role: prev.role,
+          peran: prev.peran,
+          isAdmin: prev.isAdmin,
+          _profileSynced: true,
+        };
+      }
+      return nextUser;
+    });
   }, []);
 
   const refreshUserProfile = useCallback(async () => {
     const res = await getCurrentSessionUser();
     if (res && res.user) {
-      setUser(res.user);
+      applyLatestUserState(res.user);
+      return res.user;
     }
-    return res && res.user ? res.user : null;
+    return null;
+  }, [applyLatestUserState]);
+
+  const openPricingModal = useCallback(
+    (reason = '') => {
+      setPricingModalReason(typeof reason === 'string' ? reason : '');
+      setPricingModalOpen(true);
+      if (!isAuthInDemoMode()) {
+        refreshUserProfile().catch(() => {});
+      }
+    },
+    [refreshUserProfile]
+  );
+
+  const closePricingModal = useCallback(() => {
+    setPricingModalOpen(false);
+    setPricingModalReason('');
   }, []);
 
   const switchDemoPlanTier = useCallback(
@@ -283,12 +312,16 @@ export function BukunaProvider({ children }) {
   });
 
   const [toastMessage, setToastMessage] = useState(null);
+  const [toastType, setToastType] = useState('info');
 
-  const showToast = useCallback((text) => {
+  const showToast = useCallback((text, type = 'info') => {
+    const normalizedType = type === 'error' ? 'error' : 'info';
+    setToastType(normalizedType);
     setToastMessage(text);
+    const duration = normalizedType === 'error' ? 5200 : 3200;
     setTimeout(() => {
       setToastMessage((prev) => (prev === text ? null : prev));
-    }, 3200);
+    }, duration);
   }, []);
 
   // Muat sesi awal dari authService (Supabase atau Mode Demo) dan dengarkan perubahan sesi
@@ -300,7 +333,7 @@ export function BukunaProvider({ children }) {
         const res = await getCurrentSessionUser();
         if (!mounted) return;
         setIsDemoMode(Boolean(res.isDemoMode));
-        setUser(res.user || null);
+        applyLatestUserState(res.user || null);
       } finally {
         if (mounted) {
           setAuthLoading(false);
@@ -315,16 +348,40 @@ export function BukunaProvider({ children }) {
       if (event === 'PASSWORD_RECOVERY') {
         setIsPasswordRecovery(true);
       }
-      setUser(nextUser || null);
+      applyLatestUserState(nextUser || null);
       setIsDemoMode(isAuthInDemoMode());
       setAuthLoading(false);
     });
 
+    // Tarik ulang profil terbaru (`plan_tier`) dari Supabase saat tab kembali fokus / aktif
+    const handleVisibilityOrFocus = () => {
+      if (!mounted || isAuthInDemoMode()) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      getCurrentSessionUser()
+        .then((res) => {
+          if (mounted && res && res.user) {
+            applyLatestUserState(res.user);
+          }
+        })
+        .catch(() => {});
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', handleVisibilityOrFocus);
+      document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    }
+
     return () => {
       mounted = false;
       unsubscribeAuth();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleVisibilityOrFocus);
+        document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      }
     };
-  }, []);
+  }, [applyLatestUserState]);
 
   // Muat katalog cerita dari tabel `stories` Supabase (dan migrasi otomatis jika tabel kosong)
   const refreshCatalogStories = useCallback(async () => {
@@ -556,10 +613,7 @@ export function BukunaProvider({ children }) {
         (user && (user.nama_akun || user.nama || user.name || user.full_name)) ||
         'Guru & Orang Tua Bukuna';
 
-      const ownerId =
-        storyData.created_by ||
-        storyData.user_id ||
-        (user && !user.isDemo ? user.id : null);
+      const ownerId = user && user.id ? user.id : null;
 
       const created = await createStory({
         ...storyData,
@@ -592,8 +646,7 @@ export function BukunaProvider({ children }) {
 
       const ownerId =
         storyData.created_by ||
-        storyData.user_id ||
-        (user && !user.isDemo ? user.id : null);
+        (user && user.id ? user.id : null);
 
       const updated = await updateStory(id, {
         ...storyData,
@@ -649,12 +702,22 @@ export function BukunaProvider({ children }) {
       const res = await loginWithEmail({ email, password });
       setIsDemoMode(Boolean(res.isDemoMode || isAuthInDemoMode()));
       if (res.ok && res.user) {
-        setUser(res.user);
+        applyLatestUserState(res.user);
+        // Pastikan profil terbaru (`select('*')` termasuk `plan_tier`) disinkronkan ulang setelah sesi aktif
+        if (!res.isDemoMode && !isAuthInDemoMode()) {
+          getCurrentSessionUser()
+            .then((fresh) => {
+              if (fresh && fresh.user) {
+                applyLatestUserState(fresh.user);
+              }
+            })
+            .catch(() => {});
+        }
         showToast(`Selamat datang kembali, ${res.user.nama}!`);
       }
       return res;
     },
-    [showToast]
+    [showToast, applyLatestUserState]
   );
 
   const loginDemo = useCallback(() => {
@@ -1244,6 +1307,7 @@ export function BukunaProvider({ children }) {
         getQuizForStory,
         allQuizzes: ALL_QUIZZES,
         toastMessage,
+        toastType,
         showToast,
       }}
     >
