@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Crown,
@@ -8,10 +8,15 @@ import {
   BookOpen,
   ShieldCheck,
   XCircle,
+  RefreshCw,
 } from 'lucide-react';
-import ColorfulTitle from './ColorfulTitle';
 import { useBukuna } from '../context/BukunaContext';
 import { PLAN_CATALOG, PLAN_TIERS } from '../utils/planTier';
+import {
+  createMidtransPayment,
+  ensureMidtransSnapLoaded,
+  verifyMidtransPaymentOrder,
+} from '../services/paymentService';
 
 /**
  * Tampilan Perbandingan 3 Paket Keanggotaan BUKUNA ("General Gratis", "Premium General", "Premium Khusus Guru")
@@ -33,6 +38,8 @@ export default function PricingPlansView({
     showToast,
   } = useBukuna();
 
+  const [processingPlanId, setProcessingPlanId] = useState(null);
+
   // Tarik ulang baris `profiles` (`select('*')` termasuk `plan_tier`) setiap kali modal/halaman Bukuna Premium dibuka
   useEffect(() => {
     if (!isDemoMode && refreshUserProfile) {
@@ -40,8 +47,11 @@ export default function PricingPlansView({
     }
   }, [isDemoMode, refreshUserProfile]);
 
-  const handleSelectPlan = (plan) => {
+  const handleSelectPlan = async (plan) => {
+    if (processingPlanId) return;
+
     if (!user) {
+      showToast('Silakan masuk terlebih dahulu untuk memilih paket Bukuna.');
       if (onCloseModal) onCloseModal();
       navigate('/masuk');
       return;
@@ -55,23 +65,115 @@ export default function PricingPlansView({
       return;
     }
 
-    if (plan.id === planTier) {
+    if (plan.id === planTier && !isAdmin) {
       showToast(`Kamu sedang menggunakan paket "${plan.name}".`);
       return;
     }
 
-    if (isAdmin) {
-      showToast(
-        'Akun Admin dapat mengubah plan_tier pengguna langsung melalui Dashboard Admin (/admin).'
-      );
-      if (onCloseModal) onCloseModal();
-      navigate('/admin');
+    if (plan.id === PLAN_TIERS.FREE) {
+      showToast('Paket General (Gratis) adalah paket dasar bawaan akun Bukuna.');
       return;
     }
 
-    showToast(
-      `Untuk beralih ke paket "${plan.name}", hubungi Admin BUKUNA atau tunggu aktivasi akun Premium Anda.`
-    );
+    // Pembayaran Otomatis Midtrans Snap Sandbox untuk `PREMIUM_GENERAL` & `PREMIUM_GURU`
+    setProcessingPlanId(plan.id);
+
+    try {
+      const [paymentRes, snapInstance] = await Promise.all([
+        createMidtransPayment(plan.id),
+        ensureMidtransSnapLoaded().catch(() => null),
+      ]);
+
+      if (!paymentRes || !paymentRes.ok || !paymentRes.snap_token) {
+        setProcessingPlanId(null);
+        showToast(
+          (paymentRes && paymentRes.error) ||
+            'Gagal memulai sesi pembayaran Midtrans. Silakan coba lagi.',
+          'error'
+        );
+        return;
+      }
+
+      const snap =
+        snapInstance ||
+        (typeof window !== 'undefined' && window.snap ? window.snap : null);
+
+      if (!snap || typeof snap.pay !== 'function') {
+        setProcessingPlanId(null);
+        showToast(
+          'Modul Midtrans Snap belum siap. Pastikan VITE_MIDTRANS_CLIENT_KEY sudah diatur dan koneksi internet stabil.',
+          'error'
+        );
+        return;
+      }
+
+      snap.pay(paymentRes.snap_token, {
+        onSuccess: async (result) => {
+          try {
+            const resolvedOrderId =
+              (result && result.order_id) || paymentRes.order_id;
+            if (resolvedOrderId) {
+              await verifyMidtransPaymentOrder(resolvedOrderId).catch(() => {});
+            }
+
+            let updatedUser = refreshUserProfile
+              ? await refreshUserProfile()
+              : null;
+
+            // Tunggu sejenak dan tarik ulang jika webhook Midtrans masih memproses update
+            if (!updatedUser || updatedUser.plan_tier !== plan.id) {
+              await new Promise((resolve) => setTimeout(resolve, 1500));
+              if (resolvedOrderId) {
+                await verifyMidtransPaymentOrder(resolvedOrderId).catch(
+                  () => {}
+                );
+              }
+              if (refreshUserProfile) {
+                updatedUser = await refreshUserProfile();
+              }
+            }
+          } finally {
+            setProcessingPlanId(null);
+          }
+
+          showToast(
+            `Pembayaran berhasil! Paket "${plan.name}" kamu kini aktif dan semua fitur telah terbuka.`
+          );
+
+          if (inModal && onCloseModal) {
+            onCloseModal();
+          }
+        },
+        onPending: (result) => {
+          setProcessingPlanId(null);
+          const pendingOrder =
+            (result && result.order_id) || paymentRes.order_id || '';
+          showToast(
+            `Menunggu penyelesaian pembayaran${
+              pendingOrder ? ` (${pendingOrder})` : ''
+            }. Paket akan aktif otomatis setelah pembayaran terkonfirmasi.`
+          );
+        },
+        onError: () => {
+          setProcessingPlanId(null);
+          showToast(
+            'Pembayaran belum berhasil diproses. Silakan coba kembali.',
+            'error'
+          );
+        },
+        onClose: () => {
+          setProcessingPlanId(null);
+          showToast('Pop-up pembayaran ditutup sebelum transaksi selesai.');
+        },
+      });
+    } catch (err) {
+      setProcessingPlanId(null);
+      showToast(
+        (err && err.message) ||
+          'Terjadi kendala saat membuka pembayaran Midtrans Snap.',
+        'error'
+      );
+    }
   };
 
   return (
@@ -102,9 +204,12 @@ export default function PricingPlansView({
       {/* 3 Kartu Paket Perbandingan */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
         {PLAN_CATALOG.map((plan) => {
-          const isCurrent = user && planTier === plan.id && !isAdmin;
+          const isCurrent = Boolean(user && planTier === plan.id && !isAdmin);
           const isGuruTier = plan.id === PLAN_TIERS.PREMIUM_GURU;
           const isPremiumTier = plan.id === PLAN_TIERS.PREMIUM_GENERAL;
+          const isPaidPlan = isPremiumTier || isGuruTier;
+          const isProcessingThis = processingPlanId === plan.id;
+          const isAnyProcessing = Boolean(processingPlanId);
 
           return (
             <article
@@ -150,7 +255,7 @@ export default function PricingPlansView({
                 <h3 className="font-heading font-extrabold text-2xl text-[#1E293B]">
                   {plan.name}
                 </h3>
-                <p className="font-heading font-bold text-sm text-[#1574FF] mt-0.5">
+                <p className="font-heading font-extrabold text-xl text-[#1574FF] mt-1">
                   {plan.priceLabel}
                 </p>
                 <p className="sub-help text-[#475569] mt-2 pb-4 border-b border-slate-200">
@@ -185,29 +290,37 @@ export default function PricingPlansView({
               <div className="mt-6 pt-4 border-t border-slate-200">
                 <button
                   type="button"
+                  disabled={isAnyProcessing || isCurrent}
                   onClick={() => handleSelectPlan(plan)}
-                  className={`w-full min-h-[48px] px-5 py-2.5 rounded-full font-heading font-extrabold text-sm sm:text-base transition-all cursor-pointer shadow-md flex items-center justify-center gap-2 ${
+                  className={`w-full min-h-[48px] px-5 py-2.5 rounded-full font-heading font-extrabold text-sm sm:text-base transition-all shadow-md flex items-center justify-center gap-2 ${
                     isCurrent
-                      ? 'bg-[#00D614] text-white'
+                      ? 'bg-[#00D614] text-white cursor-default'
+                      : isAnyProcessing
+                      ? 'opacity-70 cursor-wait bg-slate-200 text-slate-700'
                       : isGuruTier
-                      ? 'bg-[#FFF200] hover:bg-[#FEF08A] text-[#1E293B] border-2 border-[#1574FF]'
+                      ? 'bg-[#FFF200] hover:bg-[#FEF08A] text-[#1E293B] border-2 border-[#1574FF] cursor-pointer'
                       : isPremiumTier
-                      ? 'bg-[#FF40E9] hover:bg-[#E028CC] text-white'
-                      : 'bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#1E293B]'
+                      ? 'bg-[#FF40E9] hover:bg-[#E028CC] text-white cursor-pointer'
+                      : 'bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#1E293B] cursor-pointer'
                   }`}
                 >
-                  {!user ? (
-                    <span>Masuk untuk Memilih Paket</span>
+                  {isProcessingThis ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+                      <span>Memproses Pembayaran...</span>
+                    </>
                   ) : isCurrent ? (
                     <span>✓ Sedang Aktif</span>
                   ) : isDemoMode ? (
-                    <span>Coba Paket Ini (Mode Demo)</span>
-                  ) : isAdmin ? (
-                    <span>Kelola Paket di Dashboard Admin</span>
-                  ) : plan.id === PLAN_TIERS.FREE ? (
-                    <span>Paket Dasar</span>
+                    <span>
+                      {isPaidPlan ? 'Pilih Paket (Mode Demo)' : 'Paket Dasar (Demo)'}
+                    </span>
+                  ) : isPaidPlan ? (
+                    <span>Pilih Paket</span>
+                  ) : !user ? (
+                    <span>Masuk untuk Memulai</span>
                   ) : (
-                    <span>Upgrade ke {plan.shortLabel}</span>
+                    <span>Paket Dasar</span>
                   )}
                 </button>
               </div>
@@ -224,7 +337,7 @@ export default function PricingPlansView({
           </span>
         ) : (
           <span>
-            Ingin mengaktifkan paket Premium untuk keluarga atau sekolah? Hubungi tim Bukuna atau admin sekolah Anda untuk proses aktivasi akun.
+            Pembayaran diproses aman secara otomatis melalui Midtrans, dan paket langsung aktif begitu transaksi selesai. Butuh aktivasi kolektif sekolah? Hubungi tim Bukuna atau admin sekolah Anda.
           </span>
         )}
       </div>

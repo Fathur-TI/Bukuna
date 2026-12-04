@@ -12,6 +12,7 @@ MODULE_ORDER = [
     "src/lib/supabaseClient.js",
     "src/utils/planTier.js",
     "src/services/authService.js",
+    "src/services/paymentService.js",
     "src/services/commentService.js",
     "src/data/stories.js",
     "src/data/quizzes.js",
@@ -1596,6 +1597,8 @@ def compile_file(rel_path):
     code = re.sub(r"\bexport\s+async\s+function\s+", "async function ", code)
     code = re.sub(r"\bexport\s+function\s+", "function ", code)
     code = re.sub(r"\bexport\s+const\s+", "const ", code)
+    code = code.replace("typeof import.meta !== 'undefined'", "true")
+    code = code.replace("import.meta.env", "(window.__BUKUNA_ENV__ || {})")
     compiler = JSXCompiler(code)
     return f"\n// === MODULE: {rel_path} ===\n" + compiler.compile()
 

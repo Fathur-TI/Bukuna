@@ -1,0 +1,9 @@
+# Konfigurasi Supabase Edge Functions BUKUNA
+# - create-payment memverifikasi sesi JWT pengguna secara langsung melalui supabaseAdmin.auth.getUser(token)
+# - midtrans-webhook dipanggil langsung oleh server Midtrans (tanpa JWT Supabase, diverifikasi dengan SHA-512 signature_key)
+
+[functions.create-payment]
+verify_jwt = false
+
+[functions.midtrans-webhook]
+verify_jwt = false

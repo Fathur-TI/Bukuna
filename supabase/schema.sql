@@ -547,3 +547,45 @@ CREATE POLICY "Pengguna dapat menghapus cerita dari koleksinya sendiri"
   FOR DELETE
   TO authenticated
   USING (auth.uid() = user_id);
+
+-- =============================================================================
+-- BAGIAN 7: TABEL TRANSAKSI PEMBAYARAN MIDTRANS (public.transactions)
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS public.transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id TEXT UNIQUE NOT NULL,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  plan_tier TEXT NOT NULL CHECK (UPPER(plan_tier) IN ('PREMIUM_GENERAL', 'PREMIUM_GURU')),
+  amount INTEGER NOT NULL CHECK (amount >= 0),
+  snap_token TEXT NULL,
+  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (UPPER(status) IN ('PENDING', 'PAID', 'FAILED', 'EXPIRED')),
+  paid_at TIMESTAMPTZ NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS order_id TEXT;
+ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE;
+ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS plan_tier TEXT;
+ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS amount INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS snap_token TEXT NULL;
+ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'PENDING';
+ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ NULL;
+ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_order_id ON public.transactions (order_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_user_id ON public.transactions (user_id);
+
+COMMENT ON TABLE public.transactions IS 'Catatan transaksi pembayaran paket Bukuna Premium melalui Midtrans Snap.';
+
+ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
+
+GRANT SELECT ON TABLE public.transactions TO authenticated;
+
+DROP POLICY IF EXISTS "Pengguna dapat membaca riwayat transaksinya sendiri" ON public.transactions;
+
+CREATE POLICY "Pengguna dapat membaca riwayat transaksinya sendiri"
+  ON public.transactions
+  FOR SELECT
+  TO authenticated
+  USING (auth.uid() = user_id OR public.is_bukuna_admin());
