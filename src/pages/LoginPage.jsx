@@ -169,7 +169,7 @@ export default function LoginPage() {
 
         {/* Logo resmi Bukuna di tengah atas */}
         <div className="flex flex-col items-center text-center">
-          <Logo size="md" className="mb-4" />
+          <Logo size="auth" className="mb-4" />
           <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#1574FF]">
             {isPasswordRecovery
               ? 'Atur Kata Sandi Baru'

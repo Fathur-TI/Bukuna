@@ -25,7 +25,7 @@ export default function AuthChoicePage() {
       <div className="w-full max-w-md bg-white border-2 border-[#DBEAFE] rounded-[32px] p-7 sm:p-10 shadow-xl flex flex-col items-center text-center">
         {/* Logo resmi Bukuna di tengah atas */}
         <div className="flex flex-col items-center justify-center mb-6">
-          <Logo size="md" />
+          <Logo size="choice" />
         </div>
 
         <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[#1574FF]">

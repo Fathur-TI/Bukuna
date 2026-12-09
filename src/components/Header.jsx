@@ -42,52 +42,52 @@ export default function Header({ showSearch = true, showMenu = true }) {
 
   return (
     <header className="sticky top-0 z-30 w-full bg-[#1574FF] border-b-2 border-white/25 shadow-md">
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-3">
+      <div className="max-w-[1280px] mx-auto px-3 sm:px-6 h-16 sm:h-18 lg:h-20 flex items-center justify-between gap-2 lg:gap-3">
         {/* Logo Kiri */}
         <Link
           to="/beranda"
-          className="inline-flex items-center py-1 rounded-xl focus:outline-none"
+          className="inline-flex items-center shrink-0 py-1 rounded-xl focus:outline-none"
           aria-label="Kembali ke Beranda Bukuna"
         >
-          <Logo size="sm" />
+          <Logo size="navbar" />
         </Link>
 
         {/* Navigasi Desktop (tampil di layar besar >1024px) */}
-        <nav aria-label="Navigasi Utama Desktop" className="hidden lg:flex items-center gap-2.5 flex-nowrap whitespace-nowrap">
+        <nav aria-label="Navigasi Utama Desktop" className="hidden lg:flex items-center lg:gap-1.5 xl:gap-2.5 flex-nowrap whitespace-nowrap">
           <Link
             to="/beranda"
-            className="sub-top-nav px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"
+            className="sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"
           >
             Beranda
           </Link>
           <Link
             to="/koleksi"
-            className="sub-top-nav px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"
+            className="sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"
           >
             Koleksi Cerita
           </Link>
           <Link
             to="/favorit"
-            className="sub-top-nav px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"
+            className="sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"
           >
             Cerita Favorit
           </Link>
           <Link
             to="/kuis"
-            className="sub-top-nav px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-[#FFF200] hover:bg-white/20 transition-colors inline-flex items-center gap-1.5"
+            className="sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-[#FFF200] hover:bg-white/20 transition-colors inline-flex items-center gap-1.5"
           >
             <Sparkles className="w-4 h-4" />
             <span>Main Kuis</span>
           </Link>
           <Link
             to="/tentang"
-            className="sub-top-nav px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"
+            className="sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"
           >
             Tentang Kami
           </Link>
           <Link
             to="/paket"
-            className="sub-top-nav px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] shadow-sm transition-colors inline-flex items-center gap-1.5"
+            className="sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] shadow-sm transition-colors inline-flex items-center gap-1.5"
           >
             <Crown className="w-4 h-4 text-[#FFF200]" />
             <span>Bukuna Premium</span>
@@ -95,7 +95,7 @@ export default function Header({ showSearch = true, showMenu = true }) {
           {isAdmin && (
             <Link
               to="/admin"
-              className="sub-top-nav px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF4817] hover:bg-[#E0390B] border-2 border-[#FFF200] shadow-md transition-all inline-flex items-center gap-1.5"
+              className="sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF4817] hover:bg-[#E0390B] border-2 border-[#FFF200] shadow-md transition-all inline-flex items-center gap-1.5"
             >
               <ShieldCheck className="w-4 h-4" />
               <span>Dashboard Admin</span>
@@ -103,9 +103,9 @@ export default function Header({ showSearch = true, showMenu = true }) {
           )}
           <Link
             to="/akun"
-            className="sub-top-nav px-2.5 py-1 rounded-full text-xs xl:text-sm font-extrabold text-[#1E293B] bg-[#FFF200] whitespace-nowrap hover:bg-[#FEF08A] border-2 border-white shadow-sm transition-colors inline-flex items-center gap-2"
+            className="sub-top-nav px-2 xl:px-2.5 py-1 rounded-full text-xs xl:text-sm font-extrabold text-[#1E293B] bg-[#FFF200] whitespace-nowrap hover:bg-[#FEF08A] border-2 border-white shadow-sm transition-colors inline-flex items-center gap-1.5 xl:gap-2"
           >
-            <span className="truncate max-w-[110px]">{user ? (String(user.nama || '').trim().split(/\s+/)[0] || 'Akun') : 'Akun Saya'}</span>
+            <span className="truncate max-w-[96px] xl:max-w-[110px]">{user ? (String(user.nama || '').trim().split(/\s+/)[0] || 'Akun') : 'Akun Saya'}</span>
             {user && (
               <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${badgeToneClass}`}>
                 {planShortLabel}

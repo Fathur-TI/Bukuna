@@ -1,7 +1,7 @@
 """
 Server Lokal BUKUNA (Fallback Tanpa Node.js & Pengujian Cepat)
 Membaca langsung seluruh file modular di dalam folder /src (data, hooks, context, components, pages)
-serta menyajikan aset statis dari folder /public (/assets/logo-bukuna.svg, favicon, dll.)
+serta menyajikan aset statis dari folder /public (/assets/logo-bukuna-baru.webp, favicon, dll.)
 di http://localhost:5173 dengan dukungan penuh SPA routing React Router.
 """
 import http.server
@@ -38,7 +38,7 @@ class BukunaHandler(http.server.SimpleHTTPRequestHandler):
                 self._serve_file(fav_path, "image/png")
                 return
 
-        # Serve any existing static asset from /public (e.g., /assets/logo-bukuna.svg)
+        # Serve any existing static asset from /public (e.g., /assets/logo-bukuna-baru.webp)
         rel_path = parsed_path.lstrip("/")
         if rel_path:
             candidate = os.path.normpath(os.path.join(PUBLIC_DIR, rel_path))

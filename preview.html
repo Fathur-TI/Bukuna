@@ -7,11 +7,11 @@
     <meta name="theme-color" content="#1574FF" />
     <meta property="og:title" content="Bukuna - Cerita Seru Untuk Dunia Kecilnya" />
     <meta property="og:description" content="Platform buku cerita anak digital yang penuh nilai, imajinasi, dan petualangan untuk guru TK/SD dan anak-anak." />
-    <meta property="og:image" content="/assets/logo-bukuna.png" />
+    <meta property="og:image" content="public/assets/logo-bukuna-baru.png" />
     <meta property="og:type" content="website" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192x192.png" />
-    <link rel="apple-touch-icon" sizes="192x192" href="/assets/favicon-192x192.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="public/assets/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="public/assets/favicon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="public/assets/favicon-192x192.png" />
     <title>Bukuna - Cerita Seru Untuk Dunia Kecilnya</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -75,6 +75,10 @@ input::placeholder, textarea::placeholder { color: #64748B; opacity: 1; }
 .max-w-\[1100px\] { max-width: 1100px; }
 .max-w-\[1000px\] { max-width: 1000px; }
 .max-w-\[960px\] { max-width: 960px; }
+.max-w-\[1280px\] { max-width: 1280px; }
+.max-w-\[1200px\] { max-width: 1200px; }
+.max-w-\[60vw\] { max-width: 60vw; }
+.max-w-\[96px\] { max-width: 96px; }
 .max-w-\[920px\] { max-width: 920px; }
 .max-w-\[840px\] { max-width: 840px; }
 .max-w-\[820px\] { max-width: 820px; }
@@ -139,7 +143,9 @@ input::placeholder, textarea::placeholder { color: #64748B; opacity: 1; }
 .w-34 { width: 8.5rem; } .h-34 { height: 8.5rem; }
 .w-36 { width: 9rem; } .h-36 { height: 9rem; }
 .w-40 { width: 10rem; } .h-40 { height: 10rem; }
-.w-48 { width: 12rem; }
+.w-44 { width: 11rem; } .h-44 { height: 11rem; }
+.w-48 { width: 12rem; } .h-48 { height: 12rem; }
+.h-18 { height: 4.5rem; }
 .w-52 { width: 13rem; } .h-52 { height: 13rem; }
 .w-56 { width: 14rem; }
 .w-60 { width: 15rem; }
@@ -518,8 +524,14 @@ input::placeholder, textarea::placeholder { color: #64748B; opacity: 1; }
   .sm\:w-11 { width: 2.75rem; } .sm\:h-11 { height: 2.75rem; }
   .sm\:w-14 { width: 3.5rem; } .sm\:h-14 { height: 3.5rem; }
   .sm\:h-9 { height: 2.25rem; }
+  .sm\:h-12 { height: 3rem; }
   .sm\:h-14 { height: 3.5rem; }
+  .sm\:h-18 { height: 4.5rem; }
+  .sm\:h-20 { height: 5rem; }
   .sm\:h-24 { height: 6rem; }
+  .sm\:h-28 { height: 7rem; }
+  .sm\:h-36 { height: 9rem; }
+  .sm\:h-44 { height: 11rem; }
   .sm\:w-20 { width: 5rem; } .sm\:h-20 { height: 5rem; }
   .sm\:w-24 { width: 6rem; } .sm\:h-24 { height: 6rem; }
   .sm\:w-28 { width: 7rem; } .sm\:h-28 { height: 7rem; }
@@ -592,8 +604,16 @@ input::placeholder, textarea::placeholder { color: #64748B; opacity: 1; }
   .lg\:justify-between { justify-content: space-between; }
   .lg\:aspect-auto { aspect-ratio: auto; }
   .lg\:h-10 { height: 2.5rem; }
+  .lg\:h-14 { height: 3.5rem; }
   .lg\:h-16 { height: 4rem; }
+  .lg\:h-20 { height: 5rem; }
+  .lg\:h-24 { height: 6rem; }
   .lg\:h-28 { height: 7rem; }
+  .lg\:h-32 { height: 8rem; }
+  .lg\:h-40 { height: 10rem; }
+  .lg\:h-48 { height: 12rem; }
+  .lg\:gap-1\.5 { gap: 0.375rem; }
+  .lg\:gap-3 { gap: 0.75rem; }
   .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .lg\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
@@ -1237,9 +1257,9 @@ input::placeholder, textarea::placeholder { color: #64748B; opacity: 1; }
         } else if (k === 'className') {
           if (isSvg) el.removeAttribute('class');
           else el.className = '';
-        if (k === 'checked') {
-          el.checked = Boolean(val);
-          return;
+        } else if (k === 'checked') {
+          el.checked = false;
+          el.removeAttribute('checked');
         } else if (k === 'disabled') {
           el.disabled = false;
           el.removeAttribute('disabled');
@@ -1658,6 +1678,7 @@ const FolderHeart = createIcon(React.createElement(React.Fragment, null, React.c
 
 
 // === MODULE: src/lib/supabaseClient.js ===
+const { isSupabaseConfigured, supabase } = (function() {
 
 /**
  * Inisialisasi Klien Supabase BUKUNA (/src/lib/supabaseClient.js)
@@ -1717,8 +1738,12 @@ const supabase =
       })
     : null;
 
+return { isSupabaseConfigured, supabase };
+})();
+
 
 // === MODULE: src/utils/planTier.js ===
+const { PLAN_TIERS, FREE_CUSTOM_STORY_LIMIT, PLAN_CATALOG, normalizePlanTier, getPlanMetadata, getEffectivePlanInfo, detectMainCharacterName, personalizeStoryText, getTeacherGuideForStory } = (function() {
 /**
  * Utilitas Sistem Paket Keanggotaan BUKUNA (`FREE`, `PREMIUM_GENERAL`, `PREMIUM_GURU`),
  * Personalisasi Nama Anak, dan Panduan Guru (src/utils/planTier.js).
@@ -2055,8 +2080,12 @@ function getTeacherGuideForStory(story) {
   return defaultGuide;
 }
 
+return { PLAN_TIERS, FREE_CUSTOM_STORY_LIMIT, PLAN_CATALOG, normalizePlanTier, getPlanMetadata, getEffectivePlanInfo, detectMainCharacterName, personalizeStoryText, getTeacherGuideForStory };
+})();
+
 
 // === MODULE: src/services/authService.js ===
+const { isAuthInDemoMode, translateAuthError, setDemoUserPlanTier, fetchOrEnsureProfile, getCurrentSessionUser, registerWithEmail, loginWithEmail, loginAsDemoAccount, logoutUser, sendPasswordReset, updateUserPassword, subscribeAuthChanges } = (function() {
 
 
 /**
@@ -2761,8 +2790,12 @@ function subscribeAuthChanges(callback) {
   };
 }
 
+return { isAuthInDemoMode, translateAuthError, setDemoUserPlanTier, fetchOrEnsureProfile, getCurrentSessionUser, registerWithEmail, loginWithEmail, loginAsDemoAccount, logoutUser, sendPasswordReset, updateUserPassword, subscribeAuthChanges };
+})();
+
 
 // === MODULE: src/services/paymentService.js ===
+const { ensureMidtransSnapLoaded, createMidtransPayment, verifyMidtransPaymentOrder } = (function() {
 
 const MIDTRANS_SNAP_SANDBOX_URL =
   'https://app.sandbox.midtrans.com/snap/snap.js';
@@ -2963,8 +2996,12 @@ async function verifyMidtransPaymentOrder(orderId) {
   }
 }
 
+return { ensureMidtransSnapLoaded, createMidtransPayment, verifyMidtransPaymentOrder };
+})();
+
 
 // === MODULE: src/services/commentService.js ===
+const { fetchStoryComments, addStoryComment, deleteStoryComment } = (function() {
 
 
 /**
@@ -3365,8 +3402,12 @@ async function deleteStoryComment({ commentId, userId }) {
   }
 }
 
+return { fetchStoryComments, addStoryComment, deleteStoryComment };
+})();
+
 
 // === MODULE: src/data/stories.js ===
+const { CATEGORIES, AGE_GROUPS, getAvailableCategories, stories, initialStories } = (function() {
 // Data cerita anak bawaan untuk platform BUKUNA
 // Berisi 2 cerita bawaan pilihan dengan ilustrasi buku cerita dan pesan moral positif.
 
@@ -3496,8 +3537,12 @@ const stories = [
 
 const initialStories = stories;
 
+return { CATEGORIES, AGE_GROUPS, getAvailableCategories, stories, initialStories };
+})();
+
 
 // === MODULE: src/data/quizzes.js ===
+const { STORY_QUIZZES, GENERAL_QUIZZES, ALL_QUIZZES, getQuizByStoryId } = (function() {
 // Data Kuis Interaktif Anak Usia Dini BUKUNA (src/data/quizzes.js)
 // Dirancang khusus untuk anak usia 4-5 & 5-6 tahun: mengutamakan GAMBAR, SIMBOL, WARNA, dan SUARA.
 // Mendukung 6 tipe soal:
@@ -4216,8 +4261,12 @@ function getQuizByStoryId(storyId) {
   return found || null;
 }
 
+return { STORY_QUIZZES, GENERAL_QUIZZES, ALL_QUIZZES, getQuizByStoryId };
+})();
+
 
 // === MODULE: src/services/storyStorage.js ===
+const { subscribeStoryStorage, migrateAgeLabel, extractAgeGroup, isValidUuid, generateUuid, generateStorySlug, isIndexedDbImageId, isPublicHttpUrl, uploadImageToSupabaseStorage, saveImage, getImage, getCachedImageUrl, subscribeImageUrl, deleteImage, getAllIndexedDbImageKeys, normalizeQuizObject, normalizeStoryObject, upsertStoryWithSchemaFallback, fetchAndSyncStoriesFromSupabase, getMyStories, getStoryById, createStory, updateStory, deleteStory, fetchUserFavoritesFromSupabase, addFavoriteToSupabase, removeFavoriteFromSupabase, fetchUserCollectionsFromSupabase, createCollectionInSupabase, deleteCollectionFromSupabase, addStoryToCollectionInSupabase, removeStoryFromCollectionInSupabase, preloadAllStoryImages, exportStoryToJson, importStoryFromJson } = (function() {
 
 
 /**
@@ -5936,8 +5985,12 @@ async function importStoryFromJson(jsonInput, currentUser = null) {
   return saved;
 }
 
+return { subscribeStoryStorage, migrateAgeLabel, extractAgeGroup, isValidUuid, generateUuid, generateStorySlug, isIndexedDbImageId, isPublicHttpUrl, uploadImageToSupabaseStorage, saveImage, getImage, getCachedImageUrl, subscribeImageUrl, deleteImage, getAllIndexedDbImageKeys, normalizeQuizObject, normalizeStoryObject, upsertStoryWithSchemaFallback, fetchAndSyncStoriesFromSupabase, getMyStories, getStoryById, createStory, updateStory, deleteStory, fetchUserFavoritesFromSupabase, addFavoriteToSupabase, removeFavoriteFromSupabase, fetchUserCollectionsFromSupabase, createCollectionInSupabase, deleteCollectionFromSupabase, addStoryToCollectionInSupabase, removeStoryFromCollectionInSupabase, preloadAllStoryImages, exportStoryToJson, importStoryFromJson };
+})();
+
 
 // === MODULE: src/utils/printStoryKit.js ===
+const { printStoryHdPdf, printActivityWorksheet } = (function() {
 
 
 /**
@@ -5988,6 +6041,8 @@ function openPrintDocument(title, bodyHtml) {
     };
   }
 
+  const hiResLogoUrl = resolvePrintableImageUrl('/assets/logo-bukuna-baru.png');
+
   const html = [
     '<!doctype html>',
     '<html lang="id">',
@@ -6024,7 +6079,7 @@ function openPrintDocument(title, bodyHtml) {
     '</head>',
     '<body>',
     '  <div class="toolbar no-print">',
-    `    <span><strong>BUKUNA Print HD</strong> — ${escapeHtml(title)}</span>`,
+    `    <span style="display:inline-flex; align-items:center; gap:10px;">${hiResLogoUrl ? `<img src="${escapeHtml(hiResLogoUrl)}" alt="Logo Bukuna" style="height:38px; width:auto; object-fit:contain;" />` : ''}<strong>Print HD</strong> — ${escapeHtml(title)}</span>`,
     '    <button type="button" onclick="window.print()">Cetak / Simpan PDF</button>',
     '  </div>',
     bodyHtml,
@@ -6064,8 +6119,12 @@ function printStoryHdPdf(story, childName = '') {
   const coverUrl = resolvePrintableImageUrl(story.cover || story.cover_url);
   const pages = Array.isArray(story.pages) ? story.pages : [];
 
+  const hiResLogoUrl = resolvePrintableImageUrl('/assets/logo-bukuna-baru.png');
   const coverHtml = [
     '<section class="page-sheet cover-sheet">',
+    hiResLogoUrl
+      ? `  <div style="margin-bottom:12px;"><img src="${escapeHtml(hiResLogoUrl)}" alt="Logo Bukuna" style="height:64px; width:auto; object-fit:contain;" /></div>`
+      : '',
     `  <span class="badge">${escapeHtml(story.kategori || 'Cerita Anak')} • ${escapeHtml(story.usia || '4-5 Tahun')}</span>`,
     `  <h1 style="font-size:32px; color:#FFE9B0; margin:14px 0 8px 0;">${escapeHtml(cleanTitle)}</h1>`,
     childName && childName.trim()
@@ -6156,12 +6215,18 @@ function printActivityWorksheet(story, guideOverride = null, childName = '') {
     )
     .join('\n');
 
+  const hiResLogoUrl = resolvePrintableImageUrl('/assets/logo-bukuna-baru.png');
   const bodyHtml = [
     '<section class="page-sheet">',
-    '  <div class="ws-header">',
-    '    <span class="badge badge-cream">Lembar Aktivitas Siswa — Paket Guru Bukuna</span>',
-    `    <h1 style="margin:8px 0 2px 0; font-size:26px; color:#FFE9B0;">Aktivitas Cerita: ${escapeHtml(cleanTitle)}</h1>`,
-    `    <p style="margin:0; font-size:13px; color:#FFFFFF;">Kategori: ${escapeHtml(story.kategori || 'Cerita Anak')} • Usia: ${escapeHtml(story.usia || '4-5 Tahun')}</p>`,
+    '  <div class="ws-header" style="display:flex; align-items:center; justify-content:space-between; gap:16px;">',
+    '    <div>',
+    '      <span class="badge badge-cream">Lembar Aktivitas Siswa — Paket Guru Bukuna</span>',
+    `      <h1 style="margin:8px 0 2px 0; font-size:26px; color:#FFE9B0;">Aktivitas Cerita: ${escapeHtml(cleanTitle)}</h1>`,
+    `      <p style="margin:0; font-size:13px; color:#FFFFFF;">Kategori: ${escapeHtml(story.kategori || 'Cerita Anak')} • Usia: ${escapeHtml(story.usia || '4-5 Tahun')}</p>`,
+    '    </div>',
+    hiResLogoUrl
+      ? `    <img src="${escapeHtml(hiResLogoUrl)}" alt="Logo Bukuna" style="height:54px; width:auto; object-fit:contain; flex-shrink:0;" />`
+      : '',
     '  </div>',
     '  <div class="ws-meta">',
     `    <div class="ws-field">Nama Anak: ${childName && childName.trim() ? escapeHtml(childName.trim()) : ''}</div>`,
@@ -6192,8 +6257,12 @@ function printActivityWorksheet(story, guideOverride = null, childName = '') {
   return openPrintDocument(`Lembar Aktivitas - ${cleanTitle}`, bodyHtml);
 }
 
+return { printStoryHdPdf, printActivityWorksheet };
+})();
+
 
 // === MODULE: src/services/adminService.js ===
+const { slugifyStoryTitle, isUserAdmin, normalizeDbStoryToBukuna, buildDbStoryPayload, fetchCatalogStories, upsertCatalogStory, deleteCatalogStory, fetchAllCommentsForAdmin, adminDeleteComment, fetchAllProfilesForAdmin, updateUserPlanTier } = (function() {
 
 
 
@@ -6975,8 +7044,12 @@ async function updateUserPlanTier(userId, nextPlanTier) {
   }
 }
 
+return { slugifyStoryTitle, isUserAdmin, normalizeDbStoryToBukuna, buildDbStoryPayload, fetchCatalogStories, upsertCatalogStory, deleteCatalogStory, fetchAllCommentsForAdmin, adminDeleteComment, fetchAllProfilesForAdmin, updateUserPlanTier };
+})();
+
 
 // === MODULE: src/utils/imageCompress.js ===
+const { validateImageFile, loadImageFromSource, compressAndTransformImage } = (function() {
 /**
  * Utilitas Validasi, Crop, Putar, dan Kompresi Gambar Otomatis di Browser (src/utils/imageCompress.js)
  * - Format yang didukung: JPG, PNG, WebP (maksimal 10MB)
@@ -7189,8 +7262,12 @@ async function compressAndTransformImage(source, options = {}) {
 }
 
 
+return { validateImageFile, loadImageFromSource, compressAndTransformImage };
+})();
+
 
 // === MODULE: src/hooks/useDebounce.js ===
+const { useDebounce } = (function() {
 
 function useDebounce(value, delay = 250) {
   const [debouncedValue, setDebouncedValue] = useState(value);
@@ -7207,8 +7284,12 @@ function useDebounce(value, delay = 250) {
 }
 
 
+return { useDebounce };
+})();
+
 
 // === MODULE: src/hooks/useAutosave.js ===
+const { useAutosave } = (function() {
 
 /**
  * Hook Penyimpanan Draf Otomatis (src/hooks/useAutosave.js)
@@ -7277,8 +7358,12 @@ function useAutosave({ data, isDirty, onSave, intervalMs = 3500, enabled = true 
 }
 
 
+return { useAutosave };
+})();
+
 
 // === MODULE: src/hooks/useSpeech.js ===
+const { useSpeech } = (function() {
 
 const MUTE_STORAGE_KEY = 'bukuna_quiz_muted_v1';
 
@@ -7534,8 +7619,12 @@ function useSpeech() {
 }
 
 
+return { useSpeech };
+})();
+
 
 // === MODULE: src/hooks/useQuiz.js ===
+const { useQuiz } = (function() {
 
 const PRAISE_MESSAGES = [
   'Hebat! Jawabanmu tepat sekali!',
@@ -7690,8 +7779,12 @@ function useQuiz(quiz, onCompleteQuiz) {
   };
 }
 
+return { useQuiz };
+})();
+
 
 // === MODULE: src/context/BukunaContext.jsx ===
+const { BukunaProvider, useBukuna } = (function() {
 
 
 
@@ -8976,34 +9069,55 @@ function useBukuna() {
   return ctx;
 }
 
+return { BukunaProvider, useBukuna };
+})();
+
 
 // === MODULE: src/components/Logo.jsx ===
+const { Logo } = (function() {
 
 const SIZE_CLASSES = {
-  sm: 'h-8 sm:h-9 lg:h-10',
-  md: 'h-12 sm:h-14 lg:h-16',
-  lg: 'h-20 sm:h-24 lg:h-28',
+  // Header mobile (h-10 s/d h-12) & Navbar atas desktop (h-14 = 56px) + Dashboard Admin
+  sm: 'h-10 sm:h-12 lg:h-14',
+  navbar: 'h-10 sm:h-12 lg:h-14',
+  // Tentang Kami & Selesai Membaca
+  md: 'h-16 sm:h-20 lg:h-24 max-w-[60vw]',
+  // Halaman Masuk & Daftar (h-24 sampai h-32)
+  auth: 'h-24 sm:h-28 lg:h-32 max-w-[60vw]',
+  // Halaman Pilih Masuk / Daftar (h-32 sampai h-48, maks 60% lebar layar HP)
+  choice: 'h-32 sm:h-36 lg:h-40 max-w-[60vw]',
+  lg: 'h-32 sm:h-36 lg:h-40 max-w-[60vw]',
+  // Splash Screen (h-32 sampai h-48, maks 60% lebar layar HP)
+  hero: 'h-36 sm:h-44 lg:h-48 max-w-[60vw]',
 };
 
 /**
- * Komponen reusable <Logo /> resmi BUKUNA (diekstrak langsung dari logo-bukuna.pdf).
- * Menggunakan ukuran berbasis tinggi responsif (h-*) dengan w-auto & object-contain
- * agar proporsi asli logo tetap tajam dan tidak pernah gepeng di ukuran layar apa pun.
+ * Komponen reusable <Logo /> resmi BUKUNA (versi stiker baru berasio ~1,64:1).
+ * Menggunakan tinggi responsif (h-*) dengan w-auto & object-contain tanpa filter/bayangan tambahan
+ * serta srcset 1x (WebP 800px) & 2x (PNG resolusi penuh) agar selalu tajam dan proporsional.
  */
 function Logo({ size = 'md', className = '' }) {
   const heightClass = SIZE_CLASSES[size] || SIZE_CLASSES.md;
-  const logoSrc =
-    typeof window !== 'undefined' && window.location.protocol === 'file:'
-      ? 'public/assets/logo-bukuna.svg'
-      : '/assets/logo-bukuna.svg';
+  const isFileProtocol =
+    typeof window !== 'undefined' &&
+    window.location &&
+    window.location.protocol === 'file:';
+
+  const assetBase = isFileProtocol ? 'public/assets' : '/assets';
+  const webpSrc = `${assetBase}/logo-bukuna-baru.webp`;
+  const hiResPngSrc = `${assetBase}/logo-bukuna-baru.png`;
 
   return (
-    React.createElement("img", {src: logoSrc, alt: "Logo Bukuna", decoding: "async", draggable: false, className: `${heightClass} w-auto object-contain select-none drop-shadow-[0_0_2px_rgba(255,255,255,0.95)] drop-shadow-[0_2px_5px_rgba(15,23,42,0.22)] ${className}`.trim()})
+    React.createElement("img", {src: webpSrc, srcSet: `${webpSrc} 1x, ${hiResPngSrc} 2x`, width: 800, height: 489, alt: "Logo Bukuna", decoding: "async", draggable: false, className: `${heightClass} w-auto object-contain shrink-0 select-none ${className}`.trim()})
   );
 }
 
+return { Logo };
+})();
+
 
 // === MODULE: src/components/ColorfulTitle.jsx ===
+const { ColorfulTitle } = (function() {
 
 /**
  * Komponen Judul Berwarna-warni (<ColorfulTitle text="..." highlight="Dunia" />)
@@ -9146,8 +9260,12 @@ function ColorfulTitle({
 }
 
 
+return { ColorfulTitle };
+})();
+
 
 // === MODULE: src/components/PricingPlansView.jsx ===
+const { PricingPlansView } = (function() {
 
 
 
@@ -9377,8 +9495,12 @@ function PricingPlansView({
   );
 }
 
+return { PricingPlansView };
+})();
+
 
 // === MODULE: src/components/PricingModal.jsx ===
+const { PricingModal } = (function() {
 
 
 
@@ -9396,8 +9518,12 @@ function PricingModal() {
   );
 }
 
+return { PricingModal };
+})();
+
 
 // === MODULE: src/components/CatAvatar.jsx ===
+const { CatAvatar } = (function() {
 
 /**
  * Avatar Kucing Keren bertopi kuning & kacamata hitam sesuai desain halaman Profil di File 2 Halaman 3.
@@ -9417,8 +9543,12 @@ function CatAvatar({ size = 'lg', className = '' }) {
 }
 
 
+return { CatAvatar };
+})();
+
 
 // === MODULE: src/components/HeroIllustration.jsx ===
+const { HeroIllustration } = (function() {
 
 /**
  * Ilustrasi Hero Beranda dari file resmi "/assets/hero-anak-membaca-transparan.webp"
@@ -9443,8 +9573,12 @@ function HeroIllustration({ className = '' }) {
   );
 }
 
+return { HeroIllustration };
+})();
+
 
 // === MODULE: src/components/StoryIllustration.jsx ===
+const { resolvePublicStoryUrl, getSmallStoryUrl, isStaticStoryImagePath, StoryIllustration } = (function() {
 
 
 /**
@@ -9689,8 +9823,12 @@ function StoryIllustration({
   );
 }
 
+return { resolvePublicStoryUrl, getSmallStoryUrl, isStaticStoryImagePath, StoryIllustration };
+})();
+
 
 // === MODULE: src/components/TextInput.jsx ===
+const { TextInput } = (function() {
 
 
 /**
@@ -9757,8 +9895,12 @@ function TextInput({
 }
 
 
+return { TextInput };
+})();
+
 
 // === MODULE: src/components/StoryCard.jsx ===
+const { StoryCard } = (function() {
 
 
 
@@ -9829,8 +9971,12 @@ function StoryCard({ story, showProgress = false, colorIndex = null }) {
   );
 }
 
+return { StoryCard };
+})();
+
 
 // === MODULE: src/components/Header.jsx ===
+const { Header } = (function() {
 
 
 
@@ -9873,9 +10019,9 @@ function Header({ showSearch = true, showMenu = true }) {
   };
 
   return (
-    React.createElement("header", {className: "sticky top-0 z-30 w-full bg-[#1574FF] border-b-2 border-white/25 shadow-md"}, React.createElement("div", {className: "max-w-[1200px] mx-auto px-4 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-3"}, React.createElement(Link, {to: "/beranda", className: "inline-flex items-center py-1 rounded-xl focus:outline-none", "aria-label": "Kembali ke Beranda Bukuna"}, React.createElement(Logo, {size: "sm"})), React.createElement("nav", {"aria-label": "Navigasi Utama Desktop", className: "hidden lg:flex items-center gap-2.5 flex-nowrap whitespace-nowrap"}, React.createElement(Link, {to: "/beranda", className: "sub-top-nav px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Beranda"), React.createElement(Link, {to: "/koleksi", className: "sub-top-nav px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Koleksi Cerita"), React.createElement(Link, {to: "/favorit", className: "sub-top-nav px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Cerita Favorit"), React.createElement(Link, {to: "/kuis", className: "sub-top-nav px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-[#FFF200] hover:bg-white/20 transition-colors inline-flex items-center gap-1.5"}, React.createElement(Sparkles, {className: "w-4 h-4"}), React.createElement("span", null, "Main Kuis")), React.createElement(Link, {to: "/tentang", className: "sub-top-nav px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Tentang Kami"), React.createElement(Link, {to: "/paket", className: "sub-top-nav px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] shadow-sm transition-colors inline-flex items-center gap-1.5"}, React.createElement(Crown, {className: "w-4 h-4 text-[#FFF200]"}), React.createElement("span", null, "Bukuna Premium")), isAdmin && (
-            React.createElement(Link, {to: "/admin", className: "sub-top-nav px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF4817] hover:bg-[#E0390B] border-2 border-[#FFF200] shadow-md transition-all inline-flex items-center gap-1.5"}, React.createElement(ShieldCheck, {className: "w-4 h-4"}), React.createElement("span", null, "Dashboard Admin"))
-          ), React.createElement(Link, {to: "/akun", className: "sub-top-nav px-2.5 py-1 rounded-full text-xs xl:text-sm font-extrabold text-[#1E293B] bg-[#FFF200] whitespace-nowrap hover:bg-[#FEF08A] border-2 border-white shadow-sm transition-colors inline-flex items-center gap-2"}, React.createElement("span", {className: "truncate max-w-[110px]"}, user ? (String(user.nama || '').trim().split(/\s+/)[0] || 'Akun') : 'Akun Saya'), user && (
+    React.createElement("header", {className: "sticky top-0 z-30 w-full bg-[#1574FF] border-b-2 border-white/25 shadow-md"}, React.createElement("div", {className: "max-w-[1280px] mx-auto px-3 sm:px-6 h-16 sm:h-18 lg:h-20 flex items-center justify-between gap-2 lg:gap-3"}, React.createElement(Link, {to: "/beranda", className: "inline-flex items-center shrink-0 py-1 rounded-xl focus:outline-none", "aria-label": "Kembali ke Beranda Bukuna"}, React.createElement(Logo, {size: "navbar"})), React.createElement("nav", {"aria-label": "Navigasi Utama Desktop", className: "hidden lg:flex items-center lg:gap-1.5 xl:gap-2.5 flex-nowrap whitespace-nowrap"}, React.createElement(Link, {to: "/beranda", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Beranda"), React.createElement(Link, {to: "/koleksi", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Koleksi Cerita"), React.createElement(Link, {to: "/favorit", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Cerita Favorit"), React.createElement(Link, {to: "/kuis", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-[#FFF200] hover:bg-white/20 transition-colors inline-flex items-center gap-1.5"}, React.createElement(Sparkles, {className: "w-4 h-4"}), React.createElement("span", null, "Main Kuis")), React.createElement(Link, {to: "/tentang", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Tentang Kami"), React.createElement(Link, {to: "/paket", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] shadow-sm transition-colors inline-flex items-center gap-1.5"}, React.createElement(Crown, {className: "w-4 h-4 text-[#FFF200]"}), React.createElement("span", null, "Bukuna Premium")), isAdmin && (
+            React.createElement(Link, {to: "/admin", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF4817] hover:bg-[#E0390B] border-2 border-[#FFF200] shadow-md transition-all inline-flex items-center gap-1.5"}, React.createElement(ShieldCheck, {className: "w-4 h-4"}), React.createElement("span", null, "Dashboard Admin"))
+          ), React.createElement(Link, {to: "/akun", className: "sub-top-nav px-2 xl:px-2.5 py-1 rounded-full text-xs xl:text-sm font-extrabold text-[#1E293B] bg-[#FFF200] whitespace-nowrap hover:bg-[#FEF08A] border-2 border-white shadow-sm transition-colors inline-flex items-center gap-1.5 xl:gap-2"}, React.createElement("span", {className: "truncate max-w-[96px] xl:max-w-[110px]"}, user ? (String(user.nama || '').trim().split(/\s+/)[0] || 'Akun') : 'Akun Saya'), user && (
               React.createElement("span", {className: `px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${badgeToneClass}`}, planShortLabel)
             ))), React.createElement("div", {className: "flex items-center gap-1.5 sm:gap-2", ref: menuRef}, React.createElement(Link, {to: "/paket", className: "lg:hidden min-h-[38px] px-2.5 py-1.5 rounded-full bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1 shadow-md"}, React.createElement(Crown, {className: "w-3.5 h-3.5 text-[#FFF200]"}), React.createElement("span", null, user ? planShortLabel : 'Premium')), isAdmin && (
             React.createElement(Link, {to: "/admin", className: "lg:hidden min-h-[38px] px-3 py-1.5 rounded-full bg-[#FF4817] hover:bg-[#E0390B] border-2 border-[#FFF200] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1 shadow-md"}, React.createElement(ShieldCheck, {className: "w-3.5 h-3.5"}), React.createElement("span", null, "Admin"))
@@ -9894,8 +10040,12 @@ function Header({ showSearch = true, showMenu = true }) {
 }
 
 
+return { Header };
+})();
+
 
 // === MODULE: src/components/Navigation.jsx ===
+const { Navigation } = (function() {
 
 
 
@@ -9933,8 +10083,12 @@ function Navigation() {
 }
 
 
+return { Navigation };
+})();
+
 
 // === MODULE: src/components/ConfettiEffect.jsx ===
+const { ConfettiEffect } = (function() {
 
 const CONFETTI_PIECES = Array.from({ length: 28 }).map((_, idx) => ({
   id: idx,
@@ -9971,8 +10125,12 @@ function ConfettiEffect() {
 }
 
 
+return { ConfettiEffect };
+})();
+
 
 // === MODULE: src/components/ParentReviewsSection.jsx ===
+const { ParentReviewsSection } = (function() {
 
 
 
@@ -10380,8 +10538,12 @@ function ParentReviewsSection({ storyId, storyTitle = '' }) {
   );
 }
 
+return { ParentReviewsSection };
+})();
+
 
 // === MODULE: src/components/editor/ImageCropper.jsx ===
+const { ImageCropper } = (function() {
 
 
 
@@ -10469,8 +10631,12 @@ function ImageCropper({
 }
 
 
+return { ImageCropper };
+})();
+
 
 // === MODULE: src/components/editor/ImageUploader.jsx ===
+const { ImageUploader } = (function() {
 
 
 
@@ -10650,8 +10816,12 @@ function ImageUploader({
 }
 
 
+return { ImageUploader };
+})();
+
 
 // === MODULE: src/components/editor/StoryInfoForm.jsx ===
+const { StoryInfoForm } = (function() {
 
 
 
@@ -10715,8 +10885,12 @@ function StoryInfoForm({
 }
 
 
+return { StoryInfoForm };
+})();
+
 
 // === MODULE: src/components/editor/PageList.jsx ===
+const { PageList } = (function() {
 
 
 
@@ -10814,8 +10988,12 @@ function PageList({
 }
 
 
+return { PageList };
+})();
+
 
 // === MODULE: src/components/editor/PageEditor.jsx ===
+const { PageEditor } = (function() {
 
 
 
@@ -10854,8 +11032,12 @@ function PageEditor({
 }
 
 
+return { PageEditor };
+})();
+
 
 // === MODULE: src/components/editor/StoryQuizBuilder.jsx ===
+const { generateAutoQuizFromStory, StoryQuizBuilder } = (function() {
 
 
 
@@ -11266,8 +11448,12 @@ function StoryQuizBuilder({
   );
 }
 
+return { generateAutoQuizFromStory, StoryQuizBuilder };
+})();
+
 
 // === MODULE: src/components/editor/StoryPreview.jsx ===
+const { StoryPreview } = (function() {
 
 
 
@@ -11327,8 +11513,12 @@ function StoryPreview({
 }
 
 
+return { StoryPreview };
+})();
+
 
 // === MODULE: src/components/quiz/Mascot.jsx ===
+const { Mascot } = (function() {
 
 /**
  * Maskot Ramah Kucing Kecil Rodri (src/components/quiz/Mascot.jsx)
@@ -11373,8 +11563,12 @@ function Mascot({ mood = 'idle', message = '', size = 'md', className = '' }) {
 }
 
 
+return { Mascot };
+})();
+
 
 // === MODULE: src/components/quiz/StarProgress.jsx ===
+const { StarProgress } = (function() {
 
 
 /**
@@ -11405,8 +11599,12 @@ function StarProgress({ total = 4, currentIndex = 0, isCurrentSolved = false }) 
 }
 
 
+return { StarProgress };
+})();
+
 
 // === MODULE: src/components/quiz/QuizFeedback.jsx ===
+const { QuizFeedback } = (function() {
 
 
 
@@ -11444,8 +11642,12 @@ function QuizFeedback({
 }
 
 
+return { QuizFeedback };
+})();
+
 
 // === MODULE: src/components/quiz/QuizStart.jsx ===
+const { QuizStart } = (function() {
 
 
 
@@ -11469,8 +11671,12 @@ function QuizStart({ quiz, story, onStart, onBack, onSpeakIntro }) {
 }
 
 
+return { QuizStart };
+})();
+
 
 // === MODULE: src/components/quiz/QuizResult.jsx ===
+const { QuizResult } = (function() {
 
 
 
@@ -11516,8 +11722,12 @@ function QuizResult({
 }
 
 
+return { QuizResult };
+})();
+
 
 // === MODULE: src/components/quiz/PickImage.jsx ===
+const { PickImage } = (function() {
 
 
 
@@ -11587,8 +11797,12 @@ function PickImage({
 }
 
 
+return { PickImage };
+})();
+
 
 // === MODULE: src/components/quiz/CountObjects.jsx ===
+const { CountObjects } = (function() {
 
 
 const INDONESIAN_NUMBERS = [
@@ -11675,8 +11889,12 @@ function CountObjects({
 }
 
 
+return { CountObjects };
+})();
+
 
 // === MODULE: src/components/quiz/MatchPairs.jsx ===
+const { MatchPairs } = (function() {
 
 
 /**
@@ -11820,8 +12038,12 @@ function MatchPairs({
   );
 }
 
+return { MatchPairs };
+})();
+
 
 // === MODULE: src/components/quiz/ColorShape.jsx ===
+const { ColorShape } = (function() {
 
 
 function ShapeSvg({ shape = 'circle', colorHex = '#F97316', pattern = 'dots', label = '' }) {
@@ -11895,8 +12117,12 @@ function ColorShape({
 }
 
 
+return { ColorShape };
+})();
+
 
 // === MODULE: src/components/quiz/OrderStory.jsx ===
+const { OrderStory } = (function() {
 
 
 
@@ -12030,8 +12256,12 @@ function OrderStory({
 }
 
 
+return { OrderStory };
+})();
+
 
 // === MODULE: src/components/quiz/FeelingPick.jsx ===
+const { FeelingPick } = (function() {
 
 
 /**
@@ -12087,8 +12317,12 @@ function FeelingPick({
 }
 
 
+return { FeelingPick };
+})();
+
 
 // === MODULE: src/components/quiz/QuizQuestion.jsx ===
+const { QuizQuestion } = (function() {
 
 
 
@@ -12169,8 +12403,12 @@ function QuizQuestion({
 }
 
 
+return { QuizQuestion };
+})();
+
 
 // === MODULE: src/pages/SplashPage.jsx ===
+const { SplashPage } = (function() {
 
 
 
@@ -12203,12 +12441,16 @@ function SplashPage() {
   };
 
   return (
-    React.createElement("main", {onClick: handleSkip, role: "button", tabIndex: 0, onKeyDown: (e) => (e.key === 'Enter' || e.key === ' ') && handleSkip(), "aria-label": "Halaman Pembuka Bukuna, ketuk untuk melanjutkan", className: "bukuna-doodle-bg min-h-screen w-full flex flex-col items-center justify-center px-6 text-center cursor-pointer relative overflow-hidden"}, React.createElement("div", {className: "w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-[#E0F2FE] blur-3xl absolute pointer-events-none"}), React.createElement("div", {className: "relative z-10 flex flex-col items-center animate-bounce"}, React.createElement(Logo, {size: "lg"})), React.createElement("p", {className: "sub-hero relative z-10 mt-6 text-[#1574FF] tracking-wide font-extrabold"}, "Cerita Seru Untuk Dunia Kecilnya"), React.createElement("div", {className: "relative z-10 mt-8 flex items-center gap-2.5", "aria-hidden": "true"}, React.createElement("span", {className: "w-3.5 h-3.5 rounded-full bg-[#FF40E9] animate-ping"}), React.createElement("span", {className: "w-3.5 h-3.5 rounded-full bg-[#FF4817]"}), React.createElement("span", {className: "w-3.5 h-3.5 rounded-full bg-[#00D614]"})), React.createElement("span", {className: "sub-help relative z-10 mt-6 text-[#475569] font-bold"}, "Ketuk layar untuk langsung mulai →"))
+    React.createElement("main", {onClick: handleSkip, role: "button", tabIndex: 0, onKeyDown: (e) => (e.key === 'Enter' || e.key === ' ') && handleSkip(), "aria-label": "Halaman Pembuka Bukuna, ketuk untuk melanjutkan", className: "bukuna-doodle-bg min-h-screen w-full flex flex-col items-center justify-center px-6 text-center cursor-pointer relative overflow-hidden"}, React.createElement("div", {className: "w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-[#E0F2FE] blur-3xl absolute pointer-events-none"}), React.createElement("div", {className: "relative z-10 flex flex-col items-center animate-bounce"}, React.createElement(Logo, {size: "hero"})), React.createElement("p", {className: "sub-hero relative z-10 mt-6 text-[#1574FF] tracking-wide font-extrabold"}, "Cerita Seru Untuk Dunia Kecilnya"), React.createElement("div", {className: "relative z-10 mt-8 flex items-center gap-2.5", "aria-hidden": "true"}, React.createElement("span", {className: "w-3.5 h-3.5 rounded-full bg-[#FF40E9] animate-ping"}), React.createElement("span", {className: "w-3.5 h-3.5 rounded-full bg-[#FF4817]"}), React.createElement("span", {className: "w-3.5 h-3.5 rounded-full bg-[#00D614]"})), React.createElement("span", {className: "sub-help relative z-10 mt-6 text-[#475569] font-bold"}, "Ketuk layar untuk langsung mulai →"))
   );
 }
 
+return { SplashPage };
+})();
+
 
 // === MODULE: src/pages/AuthChoicePage.jsx ===
+const { AuthChoicePage } = (function() {
 
 
 
@@ -12231,14 +12473,18 @@ function AuthChoicePage() {
   };
 
   return (
-    React.createElement("main", {className: "bukuna-doodle-bg min-h-screen w-full flex flex-col items-center justify-center px-5 py-10"}, React.createElement("div", {className: "w-full max-w-md bg-white border-2 border-[#DBEAFE] rounded-[32px] p-7 sm:p-10 shadow-xl flex flex-col items-center text-center"}, React.createElement("div", {className: "flex flex-col items-center justify-center mb-6"}, React.createElement(Logo, {size: "md"})), React.createElement("h1", {className: "font-heading text-2xl sm:text-3xl font-extrabold text-[#1574FF]"}, "Selamat Datang di Bukuna!"), React.createElement("p", {className: "sub-section mt-2 text-[#475569]"}, "Platform cerita anak digital yang seru, mendidik, dan aman untuk mendampingi belajar di sekolah maupun di rumah."), React.createElement("div", {className: "w-full mt-8 flex flex-col gap-4"}, React.createElement("button", {type: "button", onClick: () => navigate('/masuk'), className: "w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-bold text-lg tracking-wide shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2.5 cursor-pointer"}, React.createElement(LogIn, {className: "w-5 h-5"}), React.createElement("span", null, "MASUK")), React.createElement("button", {type: "button", onClick: () => navigate('/daftar'), className: "w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-extrabold text-lg tracking-wide shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2.5 cursor-pointer"}, React.createElement(UserPlus, {className: "w-5 h-5"}), React.createElement("span", null, "DAFTAR"))), React.createElement("div", {className: "w-full mt-6 pt-5 border-t border-slate-100"}, isDemoMode && (
+    React.createElement("main", {className: "bukuna-doodle-bg min-h-screen w-full flex flex-col items-center justify-center px-5 py-10"}, React.createElement("div", {className: "w-full max-w-md bg-white border-2 border-[#DBEAFE] rounded-[32px] p-7 sm:p-10 shadow-xl flex flex-col items-center text-center"}, React.createElement("div", {className: "flex flex-col items-center justify-center mb-6"}, React.createElement(Logo, {size: "choice"})), React.createElement("h1", {className: "font-heading text-2xl sm:text-3xl font-extrabold text-[#1574FF]"}, "Selamat Datang di Bukuna!"), React.createElement("p", {className: "sub-section mt-2 text-[#475569]"}, "Platform cerita anak digital yang seru, mendidik, dan aman untuk mendampingi belajar di sekolah maupun di rumah."), React.createElement("div", {className: "w-full mt-8 flex flex-col gap-4"}, React.createElement("button", {type: "button", onClick: () => navigate('/masuk'), className: "w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-bold text-lg tracking-wide shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2.5 cursor-pointer"}, React.createElement(LogIn, {className: "w-5 h-5"}), React.createElement("span", null, "MASUK")), React.createElement("button", {type: "button", onClick: () => navigate('/daftar'), className: "w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-extrabold text-lg tracking-wide shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2.5 cursor-pointer"}, React.createElement(UserPlus, {className: "w-5 h-5"}), React.createElement("span", null, "DAFTAR"))), React.createElement("div", {className: "w-full mt-6 pt-5 border-t border-slate-100"}, isDemoMode && (
             React.createElement("button", {type: "button", onClick: handleQuickDemo, className: "w-full mb-4 min-h-[46px] py-2.5 px-4 rounded-2xl bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] text-sm font-bold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"}, React.createElement(Sparkles, {className: "w-4 h-4"}), React.createElement("span", null, "Masuk Cepat sebagai Akun Demo (Bukuna Study)"))
           ), React.createElement("div", {className: "flex items-center justify-center gap-4 text-xs text-[#475569] font-semibold"}, React.createElement(Link, {to: "/beranda", className: "hover:text-[#1574FF] underline"}, "Lihat Beranda Langsung"), React.createElement("span", null, "•"), React.createElement(Link, {to: "/tentang", className: "hover:text-[#1574FF] underline"}, "Tentang Bukuna")))))
   );
 }
 
+return { AuthChoicePage };
+})();
+
 
 // === MODULE: src/pages/LoginPage.jsx ===
+const { LoginPage } = (function() {
 
 
 
@@ -12385,7 +12631,7 @@ function LoginPage() {
               }
             }, className: "inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-sm font-bold text-[#1574FF] transition-colors cursor-pointer"}, React.createElement(ArrowLeft, {className: "w-4 h-4"}), React.createElement("span", null, forgotMode ? 'Kembali Masuk' : 'Kembali')), isDemoMode && !forgotMode && (
             React.createElement("button", {type: "button", onClick: handleFillDemo, className: "text-xs font-bold text-[#1574FF] hover:underline cursor-pointer min-h-[44px] px-2"}, "Isi Akun Demo")
-          )), React.createElement("div", {className: "flex flex-col items-center text-center"}, React.createElement(Logo, {size: "md", className: "mb-4"}), React.createElement("h1", {className: "font-heading text-2xl sm:text-3xl font-extrabold text-[#1574FF]"}, isPasswordRecovery
+          )), React.createElement("div", {className: "flex flex-col items-center text-center"}, React.createElement(Logo, {size: "auth", className: "mb-4"}), React.createElement("h1", {className: "font-heading text-2xl sm:text-3xl font-extrabold text-[#1574FF]"}, isPasswordRecovery
               ? 'Atur Kata Sandi Baru'
               : forgotMode
               ? 'Lupa Kata Sandi'
@@ -12425,8 +12671,12 @@ function LoginPage() {
   );
 }
 
+return { LoginPage };
+})();
+
 
 // === MODULE: src/pages/RegisterPage.jsx ===
+const { RegisterPage } = (function() {
 
 
 
@@ -12507,7 +12757,7 @@ function RegisterPage() {
   };
 
   return (
-    React.createElement("main", {className: "bukuna-doodle-bg min-h-screen w-full flex flex-col items-center justify-center px-4 sm:px-6 py-8"}, React.createElement("div", {className: "w-full max-w-md bg-white border-2 border-[#DBEAFE] rounded-[32px] px-5 sm:px-8 py-6 sm:py-8 shadow-xl"}, React.createElement("div", {className: "flex items-center justify-between mb-2"}, React.createElement("button", {type: "button", onClick: () => navigate('/auth'), className: "inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-sm font-bold text-[#1574FF] transition-colors cursor-pointer"}, React.createElement(ArrowLeft, {className: "w-4 h-4"}), React.createElement("span", null, "Kembali"))), React.createElement("div", {className: "flex flex-col items-center text-center"}, React.createElement(Logo, {size: "md", className: "mb-4"}), React.createElement("h1", {className: "font-heading text-2xl sm:text-3xl font-extrabold text-[#1574FF]"}, "Daftar Akun Baru"), React.createElement("p", {className: "sub-section mt-1 text-[#475569]"}, "Buat akun untuk menyimpan koleksi dan cerita favorit pilihanmu")), React.createElement("div", {className: "mt-4 rounded-2xl bg-[#E0F2FE] border border-[#93C5FD] p-3.5 flex items-start gap-2.5 text-left"}, React.createElement(ShieldCheck, {className: "w-5 h-5 text-[#1574FF] shrink-0 mt-0.5"}), React.createElement("p", {className: "sub-help text-[#334155]"}, "Akun ditujukan untuk ", React.createElement("strong", {className: "text-[#1574FF]"}, "guru dan orang tua"), ", bukan anak. Pendamping dewasa mengelola akun untuk membacakan cerita bersama anak.")), error && (
+    React.createElement("main", {className: "bukuna-doodle-bg min-h-screen w-full flex flex-col items-center justify-center px-4 sm:px-6 py-8"}, React.createElement("div", {className: "w-full max-w-md bg-white border-2 border-[#DBEAFE] rounded-[32px] px-5 sm:px-8 py-6 sm:py-8 shadow-xl"}, React.createElement("div", {className: "flex items-center justify-between mb-2"}, React.createElement("button", {type: "button", onClick: () => navigate('/auth'), className: "inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-sm font-bold text-[#1574FF] transition-colors cursor-pointer"}, React.createElement(ArrowLeft, {className: "w-4 h-4"}), React.createElement("span", null, "Kembali"))), React.createElement("div", {className: "flex flex-col items-center text-center"}, React.createElement(Logo, {size: "auth", className: "mb-4"}), React.createElement("h1", {className: "font-heading text-2xl sm:text-3xl font-extrabold text-[#1574FF]"}, "Daftar Akun Baru"), React.createElement("p", {className: "sub-section mt-1 text-[#475569]"}, "Buat akun untuk menyimpan koleksi dan cerita favorit pilihanmu")), React.createElement("div", {className: "mt-4 rounded-2xl bg-[#E0F2FE] border border-[#93C5FD] p-3.5 flex items-start gap-2.5 text-left"}, React.createElement(ShieldCheck, {className: "w-5 h-5 text-[#1574FF] shrink-0 mt-0.5"}), React.createElement("p", {className: "sub-help text-[#334155]"}, "Akun ditujukan untuk ", React.createElement("strong", {className: "text-[#1574FF]"}, "guru dan orang tua"), ", bukan anak. Pendamping dewasa mengelola akun untuk membacakan cerita bersama anak.")), error && (
           React.createElement("div", {role: "alert", className: "sub-help mt-4 p-3.5 rounded-2xl bg-[#FEE2E2] border-2 border-[#FCA5A5] text-[#B91C1C] flex items-start gap-2.5 text-left"}, React.createElement(AlertCircle, {className: "w-5 h-5 text-[#DC2626] shrink-0 mt-0.5"}), React.createElement("span", null, error))
         ), confirmationMessage ? (
           React.createElement("div", {className: "mt-5 p-5 rounded-3xl bg-[#F0FDF4] border-2 border-[#86EFAC] text-center space-y-4"}, React.createElement(CheckCircle2, {className: "w-12 h-12 text-[#00D614] mx-auto"}), React.createElement("h2", {className: "font-heading font-extrabold text-xl text-[#1574FF]"}, "Cek Email Konfirmasi Anda"), React.createElement("p", {className: "sub-section text-[#334155]"}, confirmationMessage), React.createElement("button", {type: "button", onClick: () => navigate('/masuk'), className: "w-full min-h-[50px] py-3 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-base shadow-lg cursor-pointer"}, "Ke Halaman Masuk"))
@@ -12518,8 +12768,12 @@ function RegisterPage() {
   );
 }
 
+return { RegisterPage };
+})();
+
 
 // === MODULE: src/pages/HomePage.jsx ===
+const { HomePage } = (function() {
 
 
 
@@ -12689,8 +12943,12 @@ function HomePage() {
   );
 }
 
+return { HomePage };
+})();
+
 
 // === MODULE: src/pages/CollectionPage.jsx ===
+const { CollectionPage } = (function() {
 
 
 
@@ -13036,8 +13294,12 @@ function CollectionPage() {
   );
 }
 
+return { CollectionPage };
+})();
+
 
 // === MODULE: src/pages/FavoritesPage.jsx ===
+const { FavoritesPage } = (function() {
 
 
 
@@ -13073,8 +13335,12 @@ function FavoritesPage() {
 }
 
 
+return { FavoritesPage };
+})();
+
 
 // === MODULE: src/pages/ProfilePage.jsx ===
+const { ProfilePage } = (function() {
 
 
 
@@ -13221,8 +13487,12 @@ function ProfilePage() {
   );
 }
 
+return { ProfilePage };
+})();
+
 
 // === MODULE: src/pages/MyStories.jsx ===
+const { MyStories } = (function() {
 
 
 
@@ -13430,8 +13700,12 @@ function MyStories() {
   );
 }
 
+return { MyStories };
+})();
+
 
 // === MODULE: src/pages/CreateStory.jsx ===
+const { CreateStory } = (function() {
 
 
 
@@ -13858,8 +14132,12 @@ function CreateStory({ editStoryId = null }) {
 }
 
 
+return { CreateStory };
+})();
+
 
 // === MODULE: src/pages/EditStory.jsx ===
+const { EditStory } = (function() {
 
 
 
@@ -13873,8 +14151,12 @@ function EditStory() {
 }
 
 
+return { EditStory };
+})();
+
 
 // === MODULE: src/pages/QuizHubPage.jsx ===
+const { QuizHubPage } = (function() {
 
 
 
@@ -13953,8 +14235,12 @@ function QuizHubPage() {
 }
 
 
+return { QuizHubPage };
+})();
+
 
 // === MODULE: src/pages/QuizPlayPage.jsx ===
+const { QuizPlayPage } = (function() {
 
 
 
@@ -14053,8 +14339,12 @@ function QuizPlayPage() {
 }
 
 
+return { QuizPlayPage };
+})();
+
 
 // === MODULE: src/pages/StoryDetailPage.jsx ===
+const { StoryDetailPage } = (function() {
 
 
 
@@ -14253,8 +14543,12 @@ function StoryDetailPage() {
   );
 }
 
+return { StoryDetailPage };
+})();
+
 
 // === MODULE: src/pages/ReadStoryPage.jsx ===
+const { ReadStoryPage } = (function() {
 
 
 
@@ -14791,8 +15085,12 @@ function ReadStoryPage() {
   );
 }
 
+return { ReadStoryPage };
+})();
+
 
 // === MODULE: src/pages/FinishStoryPage.jsx ===
+const { FinishStoryPage } = (function() {
 
 
 
@@ -14890,7 +15188,7 @@ function FinishStoryPage() {
   };
 
   return (
-    React.createElement("div", {className: "bukuna-doodle-bg min-h-screen flex flex-col items-center justify-between px-4 sm:px-6 py-6 relative overflow-hidden"}, React.createElement(ConfettiEffect, null), React.createElement("header", {className: "w-full max-w-md flex items-center justify-between z-10"}, React.createElement("button", {type: "button", onClick: () => navigate('/beranda'), className: "cursor-pointer focus:outline-none", "aria-label": "Ke Beranda Bukuna"}, React.createElement(Logo, {size: "md"})), React.createElement("button", {type: "button", onClick: () => navigate(`/baca/${story.id}`), className: "min-h-[44px] px-4 py-1.5 rounded-full bg-white hover:bg-[#E0F2FE] text-xs font-bold text-[#1574FF] border-2 border-[#DBEAFE] shadow-sm inline-flex items-center gap-1.5 cursor-pointer"}, React.createElement(RotateCcw, {className: "w-4 h-4"}), React.createElement("span", null, "Baca Ulang"))), React.createElement("main", {className: "w-full max-w-md bg-white border-2 border-[#DBEAFE] rounded-[34px] p-6 sm:p-8 my-4 text-center shadow-2xl z-10 flex flex-col items-center"}, React.createElement("h1", {className: "font-heading font-extrabold text-4xl sm:text-5xl text-[#00D614] tracking-wider drop-shadow-sm"}, "HORE!"), React.createElement("p", {className: "sub-section mt-2 text-[#475569]"}, "Kamu sudah menyelesaikan cerita", React.createElement("br", null), React.createElement("span", {className: "text-[#1574FF] text-base sm:text-lg font-extrabold"}, story.judul)), React.createElement("div", {className: "mt-5 w-52 h-52 sm:w-60 sm:h-60 rounded-[26px] overflow-hidden shadow-xl border-4 border-[#FF4817]"}, React.createElement(StoryIllustration, {variant: story.cover, title: story.judul, alt: story.coverAlt || story.judul, showCoverTitle: true, sizeVariant: "lg", fit: "cover", loading: "eager", objectPosition: story.objectPosition || 'center center'})), React.createElement("div", {className: "w-full mt-6 flex flex-col gap-3"}, hasQuiz && (
+    React.createElement("div", {className: "bukuna-doodle-bg min-h-screen flex flex-col items-center justify-between px-4 sm:px-6 py-6 relative overflow-hidden"}, React.createElement(ConfettiEffect, null), React.createElement("header", {className: "w-full max-w-md flex items-center justify-between z-10"}, React.createElement("button", {type: "button", onClick: () => navigate('/beranda'), className: "cursor-pointer focus:outline-none shrink-0", "aria-label": "Ke Beranda Bukuna"}, React.createElement(Logo, {size: "navbar"})), React.createElement("button", {type: "button", onClick: () => navigate(`/baca/${story.id}`), className: "min-h-[44px] px-4 py-1.5 rounded-full bg-white hover:bg-[#E0F2FE] text-xs font-bold text-[#1574FF] border-2 border-[#DBEAFE] shadow-sm inline-flex items-center gap-1.5 cursor-pointer"}, React.createElement(RotateCcw, {className: "w-4 h-4"}), React.createElement("span", null, "Baca Ulang"))), React.createElement("main", {className: "w-full max-w-md bg-white border-2 border-[#DBEAFE] rounded-[34px] p-6 sm:p-8 my-4 text-center shadow-2xl z-10 flex flex-col items-center"}, React.createElement("h1", {className: "font-heading font-extrabold text-4xl sm:text-5xl text-[#00D614] tracking-wider drop-shadow-sm"}, "HORE!"), React.createElement("p", {className: "sub-section mt-2 text-[#475569]"}, "Kamu sudah menyelesaikan cerita", React.createElement("br", null), React.createElement("span", {className: "text-[#1574FF] text-base sm:text-lg font-extrabold"}, story.judul)), React.createElement("div", {className: "mt-5 w-52 h-52 sm:w-60 sm:h-60 rounded-[26px] overflow-hidden shadow-xl border-4 border-[#FF4817]"}, React.createElement(StoryIllustration, {variant: story.cover, title: story.judul, alt: story.coverAlt || story.judul, showCoverTitle: true, sizeVariant: "lg", fit: "cover", loading: "eager", objectPosition: story.objectPosition || 'center center'})), React.createElement("div", {className: "w-full mt-6 flex flex-col gap-3"}, hasQuiz && (
             React.createElement("button", {type: "button", onClick: () => navigate(`/kuis/${story.id}`), className: "w-full min-h-[60px] py-3.5 px-6 rounded-full bg-[#FFF200] hover:bg-[#FCE800] text-[#1E293B] border-4 border-[#00D614] font-heading font-extrabold text-lg sm:text-xl shadow-xl transition-all flex items-center justify-center gap-3 cursor-pointer"}, React.createElement("span", {className: "text-2xl leading-none"}, "🐱🎯"), React.createElement("span", null, "Main Kuis"))
           ), React.createElement("button", {type: "button", onClick: () => navigate('/beranda'), className: "w-full min-h-[50px] py-3 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-base sm:text-lg shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"}, React.createElement(BookOpen, {className: "w-5 h-5"}), React.createElement("span", null, "Kembali Ke Daftar Cerita")), React.createElement("button", {type: "button", onClick: handleShare, className: "w-full min-h-[50px] py-3 px-6 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-extrabold text-base sm:text-lg shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"}, React.createElement(Share2, {className: "w-5 h-5"}), React.createElement("span", null, "Bagikan Cerita")), isUserStory && (
             React.createElement("button", {type: "button", onClick: handleExportJson, className: "w-full min-h-[46px] py-2.5 px-5 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] font-heading font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"}, React.createElement(Download, {className: "w-4 h-4"}), React.createElement("span", null, "Unduh Cadangan Cerita (.json)"))
@@ -14906,8 +15204,12 @@ function FinishStoryPage() {
   );
 }
 
+return { FinishStoryPage };
+})();
+
 
 // === MODULE: src/pages/AboutPage.jsx ===
+const { AboutPage } = (function() {
 
 
 
@@ -14960,8 +15262,12 @@ function AboutPage() {
 }
 
 
+return { AboutPage };
+})();
+
 
 // === MODULE: src/pages/SearchPage.jsx ===
+const { SearchPage } = (function() {
 
 
 
@@ -15018,8 +15324,12 @@ function SearchPage() {
   );
 }
 
+return { SearchPage };
+})();
+
 
 // === MODULE: src/pages/AdminDashboardPage.jsx ===
+const { AdminDashboardPage } = (function() {
 
 
 
@@ -15523,7 +15833,7 @@ function AdminDashboardPage() {
   ];
 
   return (
-    React.createElement("div", {className: "bukuna-doodle-bg min-h-screen overflow-y-scroll flex flex-col pb-16"}, React.createElement("header", {className: "sticky top-0 z-30 w-full bg-[#1574FF] border-b-2 border-white/25 shadow-md"}, React.createElement("div", {className: "max-w-[1200px] mx-auto px-4 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-3"}, React.createElement("div", {className: "flex items-center gap-3"}, React.createElement(Link, {to: "/beranda", className: "inline-flex items-center py-1 rounded-xl focus:outline-none", "aria-label": "Ke Beranda Bukuna"}, React.createElement(Logo, {size: "sm"})), React.createElement("span", {className: "hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF200] border-2 border-white text-[#1E293B] font-heading font-extrabold text-xs uppercase tracking-wider shadow-sm"}, React.createElement(ShieldCheck, {className: "w-3.5 h-3.5 text-[#FF4817]"}), React.createElement("span", null, "Dashboard Admin"))), React.createElement("div", {className: "flex items-center gap-2 sm:gap-3"}, React.createElement("button", {type: "button", onClick: () => loadAllAdminData({ silent: true }), disabled: refreshing, title: "Muat ulang data Supabase", className: "min-h-[42px] px-3.5 py-1.5 rounded-full bg-white hover:bg-[#E0F2FE] text-[#1574FF] border-2 border-[#DBEAFE] font-heading font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"}, React.createElement(RefreshCw, {className: `w-4 h-4 ${refreshing ? 'animate-spin' : ''}`}), React.createElement("span", {className: "hidden sm:inline"}, refreshing ? 'Menyegarkan...' : 'Segarkan Data')), React.createElement(Link, {to: "/beranda", className: "min-h-[42px] px-4 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white border-2 border-[#FFF200] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-colors"}, React.createElement(Home, {className: "w-4 h-4"}), React.createElement("span", null, "Kembali ke Web Utama"))))), React.createElement("main", {className: "flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 pt-5 pb-10 min-h-[760px]"}, React.createElement("section", {className: "bg-[#1574FF] border-4 border-white rounded-[32px] p-5 sm:p-7 shadow-xl mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 text-white"}, React.createElement("div", null, React.createElement("div", {className: "inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#FF4817] text-white text-xs font-extrabold uppercase tracking-wider mb-2 shadow-sm border border-white/40"}, React.createElement(ShieldCheck, {className: "w-4 h-4"}), React.createElement("span", null, "Panel Pengelola Resmi BUKUNA")), React.createElement("h1", {className: "font-heading font-extrabold text-2xl sm:text-3xl lg:text-4xl text-white"}, "Dashboard Admin Bukuna"), React.createElement("p", {className: "sub-section text-white/95 mt-1"}, "Selamat bertugas, ", React.createElement("strong", {className: "text-[#FFF200]"}, user.nama || user.full_name), "! Kelola koleksi cerita anak, moderasi diskusi orang tua, dan pantau pengguna terdaftar.")), React.createElement("div", {className: "flex flex-wrap items-center gap-2.5 shrink-0"}, React.createElement("button", {type: "button", onClick: handleOpenAddStory, className: "min-h-[48px] px-5 py-2.5 rounded-full bg-[#FFF200] hover:bg-[#FCE800] text-[#1E293B] border-2 border-white font-heading font-extrabold text-sm inline-flex items-center gap-2 shadow-lg transition-all cursor-pointer"}, React.createElement(Plus, {className: "w-5 h-5 text-[#FF4817]"}), React.createElement("span", null, "+ Tambah Cerita Baru")))), React.createElement("nav", {"aria-label": "Navigasi Tab Dashboard Admin", className: "mb-6 bg-white border-2 border-[#DBEAFE] rounded-[28px] p-2 shadow-lg flex flex-wrap items-center gap-2"}, tabs.map((tab) => {
+    React.createElement("div", {className: "bukuna-doodle-bg min-h-screen overflow-y-scroll flex flex-col pb-16"}, React.createElement("header", {className: "sticky top-0 z-30 w-full bg-[#1574FF] border-b-2 border-white/25 shadow-md"}, React.createElement("div", {className: "max-w-[1280px] mx-auto px-3 sm:px-6 h-16 sm:h-18 lg:h-20 flex items-center justify-between gap-3"}, React.createElement("div", {className: "flex items-center gap-3"}, React.createElement(Link, {to: "/beranda", className: "inline-flex items-center shrink-0 py-1 rounded-xl focus:outline-none", "aria-label": "Ke Beranda Bukuna"}, React.createElement(Logo, {size: "navbar"})), React.createElement("span", {className: "hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF200] border-2 border-white text-[#1E293B] font-heading font-extrabold text-xs uppercase tracking-wider shadow-sm"}, React.createElement(ShieldCheck, {className: "w-3.5 h-3.5 text-[#FF4817]"}), React.createElement("span", null, "Dashboard Admin"))), React.createElement("div", {className: "flex items-center gap-2 sm:gap-3"}, React.createElement("button", {type: "button", onClick: () => loadAllAdminData({ silent: true }), disabled: refreshing, title: "Muat ulang data Supabase", className: "min-h-[42px] px-3.5 py-1.5 rounded-full bg-white hover:bg-[#E0F2FE] text-[#1574FF] border-2 border-[#DBEAFE] font-heading font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"}, React.createElement(RefreshCw, {className: `w-4 h-4 ${refreshing ? 'animate-spin' : ''}`}), React.createElement("span", {className: "hidden sm:inline"}, refreshing ? 'Menyegarkan...' : 'Segarkan Data')), React.createElement(Link, {to: "/beranda", className: "min-h-[42px] px-4 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white border-2 border-[#FFF200] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-colors"}, React.createElement(Home, {className: "w-4 h-4"}), React.createElement("span", null, "Kembali ke Web Utama"))))), React.createElement("main", {className: "flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 pt-5 pb-10 min-h-[760px]"}, React.createElement("section", {className: "bg-[#1574FF] border-4 border-white rounded-[32px] p-5 sm:p-7 shadow-xl mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 text-white"}, React.createElement("div", null, React.createElement("div", {className: "inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#FF4817] text-white text-xs font-extrabold uppercase tracking-wider mb-2 shadow-sm border border-white/40"}, React.createElement(ShieldCheck, {className: "w-4 h-4"}), React.createElement("span", null, "Panel Pengelola Resmi BUKUNA")), React.createElement("h1", {className: "font-heading font-extrabold text-2xl sm:text-3xl lg:text-4xl text-white"}, "Dashboard Admin Bukuna"), React.createElement("p", {className: "sub-section text-white/95 mt-1"}, "Selamat bertugas, ", React.createElement("strong", {className: "text-[#FFF200]"}, user.nama || user.full_name), "! Kelola koleksi cerita anak, moderasi diskusi orang tua, dan pantau pengguna terdaftar.")), React.createElement("div", {className: "flex flex-wrap items-center gap-2.5 shrink-0"}, React.createElement("button", {type: "button", onClick: handleOpenAddStory, className: "min-h-[48px] px-5 py-2.5 rounded-full bg-[#FFF200] hover:bg-[#FCE800] text-[#1E293B] border-2 border-white font-heading font-extrabold text-sm inline-flex items-center gap-2 shadow-lg transition-all cursor-pointer"}, React.createElement(Plus, {className: "w-5 h-5 text-[#FF4817]"}), React.createElement("span", null, "+ Tambah Cerita Baru")))), React.createElement("nav", {"aria-label": "Navigasi Tab Dashboard Admin", className: "mb-6 bg-white border-2 border-[#DBEAFE] rounded-[28px] p-2 shadow-lg flex flex-wrap items-center gap-2"}, tabs.map((tab) => {
             const TabIcon = tab.icon;
             const active = activeTab === tab.id;
             return (
@@ -15660,8 +15970,12 @@ function AdminDashboardPage() {
   );
 }
 
+return { AdminDashboardPage };
+})();
+
 
 // === MODULE: src/pages/PricingPage.jsx ===
+const { PricingPage } = (function() {
 
 
 
@@ -15675,8 +15989,12 @@ function PricingPage() {
   );
 }
 
+return { PricingPage };
+})();
+
 
 // === MODULE: src/App.jsx ===
+const { App } = (function() {
 
 
 
@@ -15727,6 +16045,9 @@ function App() {
     React.createElement(BukunaProvider, null, React.createElement(DemoModeBanner, null), React.createElement(ToastNotification, null), React.createElement(PricingModal, null), React.createElement(Routes, null, React.createElement(Route, {path: "/", element: React.createElement(SplashPage, null)}), React.createElement(Route, {path: "/auth", element: React.createElement(AuthChoicePage, null)}), React.createElement(Route, {path: "/masuk", element: React.createElement(LoginPage, null)}), React.createElement(Route, {path: "/daftar", element: React.createElement(RegisterPage, null)}), React.createElement(Route, {path: "/beranda", element: React.createElement(HomePage, null)}), React.createElement(Route, {path: "/koleksi", element: React.createElement(CollectionPage, null)}), React.createElement(Route, {path: "/favorit", element: React.createElement(FavoritesPage, null)}), React.createElement(Route, {path: "/akun", element: React.createElement(ProfilePage, null)}), React.createElement(Route, {path: "/cerita-saya", element: React.createElement(MyStories, null)}), React.createElement(Route, {path: "/cerita/buat", element: React.createElement(CreateStory, null)}), React.createElement(Route, {path: "/cerita/:id/edit", element: React.createElement(EditStory, null)}), React.createElement(Route, {path: "/kuis", element: React.createElement(QuizHubPage, null)}), React.createElement(Route, {path: "/kuis/:storyId", element: React.createElement(QuizPlayPage, null)}), React.createElement(Route, {path: "/cerita/:id", element: React.createElement(StoryDetailPage, null)}), React.createElement(Route, {path: "/baca/:id", element: React.createElement(ReadStoryPage, null)}), React.createElement(Route, {path: "/selesai/:id", element: React.createElement(FinishStoryPage, null)}), React.createElement(Route, {path: "/tentang", element: React.createElement(AboutPage, null)}), React.createElement(Route, {path: "/pencarian", element: React.createElement(SearchPage, null)}), React.createElement(Route, {path: "/admin", element: React.createElement(AdminDashboardPage, null)}), React.createElement(Route, {path: "/paket", element: React.createElement(PricingPage, null)}), React.createElement(Route, {path: "*", element: React.createElement(Navigate, {to: "/beranda", replace: true})})))
   );
 }
+
+return { App };
+})();
 
 
 const rootElement = document.getElementById('root');

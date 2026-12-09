@@ -53,6 +53,8 @@ function openPrintDocument(title, bodyHtml) {
     };
   }
 
+  const hiResLogoUrl = resolvePrintableImageUrl('/assets/logo-bukuna-baru.png');
+
   const html = [
     '<!doctype html>',
     '<html lang="id">',
@@ -89,7 +91,7 @@ function openPrintDocument(title, bodyHtml) {
     '</head>',
     '<body>',
     '  <div class="toolbar no-print">',
-    `    <span><strong>BUKUNA Print HD</strong> — ${escapeHtml(title)}</span>`,
+    `    <span style="display:inline-flex; align-items:center; gap:10px;">${hiResLogoUrl ? `<img src="${escapeHtml(hiResLogoUrl)}" alt="Logo Bukuna" style="height:38px; width:auto; object-fit:contain;" />` : ''}<strong>Print HD</strong> — ${escapeHtml(title)}</span>`,
     '    <button type="button" onclick="window.print()">Cetak / Simpan PDF</button>',
     '  </div>',
     bodyHtml,
@@ -129,8 +131,12 @@ export function printStoryHdPdf(story, childName = '') {
   const coverUrl = resolvePrintableImageUrl(story.cover || story.cover_url);
   const pages = Array.isArray(story.pages) ? story.pages : [];
 
+  const hiResLogoUrl = resolvePrintableImageUrl('/assets/logo-bukuna-baru.png');
   const coverHtml = [
     '<section class="page-sheet cover-sheet">',
+    hiResLogoUrl
+      ? `  <div style="margin-bottom:12px;"><img src="${escapeHtml(hiResLogoUrl)}" alt="Logo Bukuna" style="height:64px; width:auto; object-fit:contain;" /></div>`
+      : '',
     `  <span class="badge">${escapeHtml(story.kategori || 'Cerita Anak')} • ${escapeHtml(story.usia || '4-5 Tahun')}</span>`,
     `  <h1 style="font-size:32px; color:#FFE9B0; margin:14px 0 8px 0;">${escapeHtml(cleanTitle)}</h1>`,
     childName && childName.trim()
@@ -221,12 +227,18 @@ export function printActivityWorksheet(story, guideOverride = null, childName = 
     )
     .join('\n');
 
+  const hiResLogoUrl = resolvePrintableImageUrl('/assets/logo-bukuna-baru.png');
   const bodyHtml = [
     '<section class="page-sheet">',
-    '  <div class="ws-header">',
-    '    <span class="badge badge-cream">Lembar Aktivitas Siswa — Paket Guru Bukuna</span>',
-    `    <h1 style="margin:8px 0 2px 0; font-size:26px; color:#FFE9B0;">Aktivitas Cerita: ${escapeHtml(cleanTitle)}</h1>`,
-    `    <p style="margin:0; font-size:13px; color:#FFFFFF;">Kategori: ${escapeHtml(story.kategori || 'Cerita Anak')} • Usia: ${escapeHtml(story.usia || '4-5 Tahun')}</p>`,
+    '  <div class="ws-header" style="display:flex; align-items:center; justify-content:space-between; gap:16px;">',
+    '    <div>',
+    '      <span class="badge badge-cream">Lembar Aktivitas Siswa — Paket Guru Bukuna</span>',
+    `      <h1 style="margin:8px 0 2px 0; font-size:26px; color:#FFE9B0;">Aktivitas Cerita: ${escapeHtml(cleanTitle)}</h1>`,
+    `      <p style="margin:0; font-size:13px; color:#FFFFFF;">Kategori: ${escapeHtml(story.kategori || 'Cerita Anak')} • Usia: ${escapeHtml(story.usia || '4-5 Tahun')}</p>`,
+    '    </div>',
+    hiResLogoUrl
+      ? `    <img src="${escapeHtml(hiResLogoUrl)}" alt="Logo Bukuna" style="height:54px; width:auto; object-fit:contain; flex-shrink:0;" />`
+      : '',
     '  </div>',
     '  <div class="ws-meta">',
     `    <div class="ws-field">Nama Anak: ${childName && childName.trim() ? escapeHtml(childName.trim()) : ''}</div>`,

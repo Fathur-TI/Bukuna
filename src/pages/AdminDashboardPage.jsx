@@ -542,14 +542,14 @@ export default function AdminDashboardPage() {
     <div className="bukuna-doodle-bg min-h-screen overflow-y-scroll flex flex-col pb-16">
       {/* HEADER DASHBOARD ADMIN (Senada dengan Web Utama + Tombol Kembali ke Web Utama) */}
       <header className="sticky top-0 z-30 w-full bg-[#1574FF] border-b-2 border-white/25 shadow-md">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-3">
+        <div className="max-w-[1280px] mx-auto px-3 sm:px-6 h-16 sm:h-18 lg:h-20 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
               to="/beranda"
-              className="inline-flex items-center py-1 rounded-xl focus:outline-none"
+              className="inline-flex items-center shrink-0 py-1 rounded-xl focus:outline-none"
               aria-label="Ke Beranda Bukuna"
             >
-              <Logo size="sm" />
+              <Logo size="navbar" />
             </Link>
             <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF200] border-2 border-white text-[#1E293B] font-heading font-extrabold text-xs uppercase tracking-wider shadow-sm">
               <ShieldCheck className="w-3.5 h-3.5 text-[#FF4817]" />

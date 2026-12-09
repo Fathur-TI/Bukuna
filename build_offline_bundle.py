@@ -547,9 +547,9 @@ OFFLINE_REACT_AND_SHIMS = r"""
         } else if (k === 'className') {
           if (isSvg) el.removeAttribute('class');
           else el.className = '';
-        if (k === 'checked') {
-          el.checked = Boolean(val);
-          return;
+        } else if (k === 'checked') {
+          el.checked = false;
+          el.removeAttribute('checked');
         } else if (k === 'disabled') {
           el.disabled = false;
           el.removeAttribute('disabled');
@@ -1038,6 +1038,10 @@ input::placeholder, textarea::placeholder { color: #64748B; opacity: 1; }
 .max-w-\[1100px\] { max-width: 1100px; }
 .max-w-\[1000px\] { max-width: 1000px; }
 .max-w-\[960px\] { max-width: 960px; }
+.max-w-\[1280px\] { max-width: 1280px; }
+.max-w-\[1200px\] { max-width: 1200px; }
+.max-w-\[60vw\] { max-width: 60vw; }
+.max-w-\[96px\] { max-width: 96px; }
 .max-w-\[920px\] { max-width: 920px; }
 .max-w-\[840px\] { max-width: 840px; }
 .max-w-\[820px\] { max-width: 820px; }
@@ -1102,7 +1106,9 @@ input::placeholder, textarea::placeholder { color: #64748B; opacity: 1; }
 .w-34 { width: 8.5rem; } .h-34 { height: 8.5rem; }
 .w-36 { width: 9rem; } .h-36 { height: 9rem; }
 .w-40 { width: 10rem; } .h-40 { height: 10rem; }
-.w-48 { width: 12rem; }
+.w-44 { width: 11rem; } .h-44 { height: 11rem; }
+.w-48 { width: 12rem; } .h-48 { height: 12rem; }
+.h-18 { height: 4.5rem; }
 .w-52 { width: 13rem; } .h-52 { height: 13rem; }
 .w-56 { width: 14rem; }
 .w-60 { width: 15rem; }
@@ -1481,8 +1487,14 @@ input::placeholder, textarea::placeholder { color: #64748B; opacity: 1; }
   .sm\:w-11 { width: 2.75rem; } .sm\:h-11 { height: 2.75rem; }
   .sm\:w-14 { width: 3.5rem; } .sm\:h-14 { height: 3.5rem; }
   .sm\:h-9 { height: 2.25rem; }
+  .sm\:h-12 { height: 3rem; }
   .sm\:h-14 { height: 3.5rem; }
+  .sm\:h-18 { height: 4.5rem; }
+  .sm\:h-20 { height: 5rem; }
   .sm\:h-24 { height: 6rem; }
+  .sm\:h-28 { height: 7rem; }
+  .sm\:h-36 { height: 9rem; }
+  .sm\:h-44 { height: 11rem; }
   .sm\:w-20 { width: 5rem; } .sm\:h-20 { height: 5rem; }
   .sm\:w-24 { width: 6rem; } .sm\:h-24 { height: 6rem; }
   .sm\:w-28 { width: 7rem; } .sm\:h-28 { height: 7rem; }
@@ -1555,8 +1567,16 @@ input::placeholder, textarea::placeholder { color: #64748B; opacity: 1; }
   .lg\:justify-between { justify-content: space-between; }
   .lg\:aspect-auto { aspect-ratio: auto; }
   .lg\:h-10 { height: 2.5rem; }
+  .lg\:h-14 { height: 3.5rem; }
   .lg\:h-16 { height: 4rem; }
+  .lg\:h-20 { height: 5rem; }
+  .lg\:h-24 { height: 6rem; }
   .lg\:h-28 { height: 7rem; }
+  .lg\:h-32 { height: 8rem; }
+  .lg\:h-40 { height: 10rem; }
+  .lg\:h-48 { height: 12rem; }
+  .lg\:gap-1\.5 { gap: 0.375rem; }
+  .lg\:gap-3 { gap: 0.75rem; }
   .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .lg\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
@@ -1590,6 +1610,13 @@ def compile_file(rel_path):
     full = os.path.join(ROOT_DIR, rel_path.replace("/", os.sep))
     with open(full, "r", encoding="utf-8") as f:
         code = f.read()
+    exported_names = []
+    for name in re.findall(
+        r"\bexport\s+(?:default\s+)?(?:async\s+)?(?:function|const|let|var)\s+([A-Za-z0-9_]+)",
+        code,
+    ):
+        if name not in exported_names:
+            exported_names.append(name)
     code = re.sub(r"^\s*import\s+[\s\S]*?from\s+['\"].*?['\"];?\s*$", "", code, flags=re.MULTILINE)
     code = re.sub(r"^\s*import\s+['\"].*?['\"];?\s*$", "", code, flags=re.MULTILINE)
     code = re.sub(r"\bexport\s+default\s+async\s+function\s+", "async function ", code)
@@ -1599,8 +1626,17 @@ def compile_file(rel_path):
     code = re.sub(r"\bexport\s+const\s+", "const ", code)
     code = code.replace("typeof import.meta !== 'undefined'", "true")
     code = code.replace("import.meta.env", "(window.__BUKUNA_ENV__ || {})")
-    compiler = JSXCompiler(code)
-    return f"\n// === MODULE: {rel_path} ===\n" + compiler.compile()
+    compiled_body = JSXCompiler(code).compile()
+    if exported_names:
+        exports_list = ", ".join(exported_names)
+        return (
+            f"\n// === MODULE: {rel_path} ===\n"
+            f"const {{ {exports_list} }} = (function() {{\n"
+            f"{compiled_body}\n"
+            f"return {{ {exports_list} }};\n"
+            f"}})();\n"
+        )
+    return f"\n// === MODULE: {rel_path} ===\n(function() {{\n{compiled_body}\n}})();\n"
 
 
 def build_full_compiled_js():
@@ -1631,11 +1667,11 @@ def build_standalone_html():
     <meta name="theme-color" content="#1574FF" />
     <meta property="og:title" content="Bukuna - Cerita Seru Untuk Dunia Kecilnya" />
     <meta property="og:description" content="Platform buku cerita anak digital yang penuh nilai, imajinasi, dan petualangan untuk guru TK/SD dan anak-anak." />
-    <meta property="og:image" content="/assets/logo-bukuna.png" />
+    <meta property="og:image" content="public/assets/logo-bukuna-baru.png" />
     <meta property="og:type" content="website" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192x192.png" />
-    <link rel="apple-touch-icon" sizes="192x192" href="/assets/favicon-192x192.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="public/assets/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="public/assets/favicon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="public/assets/favicon-192x192.png" />
     <title>Bukuna - Cerita Seru Untuk Dunia Kecilnya</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

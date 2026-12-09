@@ -104,10 +104,10 @@ export default function FinishStoryPage() {
         <button
           type="button"
           onClick={() => navigate('/beranda')}
-          className="cursor-pointer focus:outline-none"
+          className="cursor-pointer focus:outline-none shrink-0"
           aria-label="Ke Beranda Bukuna"
         >
-          <Logo size="md" />
+          <Logo size="navbar" />
         </button>
 
         <button

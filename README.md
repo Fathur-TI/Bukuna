@@ -43,7 +43,7 @@ BUKUNA WEB/
 │   ├── data/
 │   │   └── stories.js          # Data mock 12 cerita anak orisinal (masing-masing 5 halaman)
 │   ├── components/
-│   │   ├── BukunaLogo.jsx      # Logo SVG berwarna-warni dengan ikon buku & bintang
+│   │   ├── Logo.jsx            # Komponen logo resmi BUKUNA (/assets/logo-bukuna-baru.webp)
 │   │   ├── CatAvatar.jsx       # Avatar profil kucing berkacamata sesuai referensi desain
 │   │   ├── ConfettiEffect.jsx  # Animasi konfeti ringan pada halaman Selesai Membaca
 │   │   ├── Header.jsx          # Header responsif dengan pencarian & menu titik tiga

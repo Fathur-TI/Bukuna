@@ -43,7 +43,7 @@ export default function SplashPage() {
       <div className="w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-[#E0F2FE] blur-3xl absolute pointer-events-none" />
 
       <div className="relative z-10 flex flex-col items-center animate-bounce">
-        <Logo size="lg" />
+        <Logo size="hero" />
       </div>
 
       <p className="sub-hero relative z-10 mt-6 text-[#1574FF] tracking-wide font-extrabold">
