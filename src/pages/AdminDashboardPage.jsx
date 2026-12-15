@@ -19,6 +19,8 @@ import {
   Clock,
   Award,
   Crown,
+  XCircle,
+  Mail,
 } from 'lucide-react';
 import Logo from '../components/Logo';
 import ColorfulTitle from '../components/ColorfulTitle';
@@ -33,7 +35,11 @@ import {
   adminDeleteComment,
   fetchAllProfilesForAdmin,
   updateUserPlanTier,
+  fetchPendingTransactionsForAdmin,
+  approveUpgradeTransaction,
+  rejectUpgradeTransaction,
 } from '../services/adminService';
+import { formatRupiahNominal } from '../services/paymentService';
 import { PLAN_TIERS, getPlanMetadata } from '../utils/planTier';
 
 const ADMIN_CATEGORIES = [
@@ -65,6 +71,22 @@ function formatDateId(isoStr) {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
+    });
+  } catch {
+    return 'Baru saja';
+  }
+}
+
+function formatDateTimeId(isoStr) {
+  try {
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return 'Baru saja';
+    return d.toLocaleString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
     });
   } catch {
     return 'Baru saja';
@@ -117,11 +139,13 @@ export default function AdminDashboardPage() {
     showToast,
   } = useBukuna();
 
-  const [activeTab, setActiveTab] = useState('ringkasan'); // 'ringkasan' | 'cerita' | 'moderasi' | 'pengguna'
+  const [activeTab, setActiveTab] = useState('ringkasan'); // 'ringkasan' | 'pembayaran' | 'cerita' | 'moderasi' | 'pengguna'
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [commentsList, setCommentsList] = useState([]);
   const [profilesList, setProfilesList] = useState([]);
+  const [pendingTransactions, setPendingTransactions] = useState([]);
+  const [processingTxId, setProcessingTxId] = useState(null);
   const [updatingPlanUserId, setUpdatingPlanUserId] = useState(null);
   const hasFetchedOnceRef = useRef(false);
   const catalogStoriesRef = useRef(catalogStories);
@@ -155,9 +179,10 @@ export default function AdminDashboardPage() {
       }
 
       try {
-        const [catRes, profRes] = await Promise.all([
+        const [catRes, profRes, txRes] = await Promise.all([
           refreshCatalogStories(),
           fetchAllProfilesForAdmin(),
+          fetchPendingTransactionsForAdmin(),
         ]);
 
         const activeStories =
@@ -169,6 +194,9 @@ export default function AdminDashboardPage() {
 
         if (profRes && Array.isArray(profRes.profiles)) {
           setProfilesList(profRes.profiles);
+        }
+        if (txRes && Array.isArray(txRes.transactions)) {
+          setPendingTransactions(txRes.transactions);
         }
         if (cmtRes && Array.isArray(cmtRes.comments)) {
           setCommentsList(cmtRes.comments);
@@ -511,12 +539,167 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleApproveTransaction = async (tx) => {
+    if (!tx || processingTxId) return;
+    const txKey = tx.id || tx.order_id;
+    setProcessingTxId(txKey);
+
+    try {
+      const res = await approveUpgradeTransaction(tx);
+      if (!res || !res.ok) {
+        showToast(
+          (res && res.error) || 'Gagal mengaktifkan paket pengguna.',
+          'error'
+        );
+        return;
+      }
+
+      const activatedTier = res.plan_tier || tx.plan;
+      setPendingTransactions((prev) =>
+        prev.filter((item) => (item.id || item.order_id) !== txKey)
+      );
+      setProfilesList((prev) =>
+        prev.map((prof) =>
+          String(prof.id) === String(tx.user_id)
+            ? { ...prof, plan_tier: activatedTier }
+            : prof
+        )
+      );
+
+      if (user && String(tx.user_id) === String(user.id) && refreshUserProfile) {
+        await refreshUserProfile().catch(() => {});
+      }
+
+      const planMeta = getPlanMetadata(activatedTier);
+      showToast(
+        `Paket "${planMeta.name}" untuk ${tx.user_email || tx.sender_name} berhasil diaktifkan!`
+      );
+    } finally {
+      setProcessingTxId(null);
+    }
+  };
+
+  const handleRejectTransaction = async (tx) => {
+    if (!tx || processingTxId) return;
+    const txKey = tx.id || tx.order_id;
+    setProcessingTxId(txKey);
+
+    try {
+      const res = await rejectUpgradeTransaction(tx);
+      if (!res || !res.ok) {
+        showToast(
+          (res && res.error) || 'Gagal menolak permintaan upgrade.',
+          'error'
+        );
+        return;
+      }
+
+      setPendingTransactions((prev) =>
+        prev.filter((item) => (item.id || item.order_id) !== txKey)
+      );
+      showToast(
+        `Permintaan upgrade dari ${tx.user_email || tx.sender_name} telah ditolak.`
+      );
+    } finally {
+      setProcessingTxId(null);
+    }
+  };
+
+  const renderPendingTransactionRow = (tx) => {
+    const txKey = tx.id || tx.order_id;
+    const isProcessingThis = processingTxId === txKey;
+    const planMeta = getPlanMetadata(tx.plan);
+    const matchedProfile = profilesList.find(
+      (p) => String(p.id) === String(tx.user_id)
+    );
+
+    return (
+      <article
+        key={txKey}
+        className="bg-white border-2 border-[#DBEAFE] rounded-[24px] p-4 sm:p-5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+      >
+        <div className="space-y-2 min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#FFF200] border border-[#FF4817] text-[#1E293B] text-xs font-extrabold uppercase">
+              MENUNGGU VERIFIKASI
+            </span>
+            <span
+              className={`px-3 py-0.5 rounded-full text-xs font-extrabold ${planMeta.badgeClass}`}
+            >
+              {planMeta.name} ({tx.plan})
+            </span>
+            <span className="px-3 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] font-heading font-extrabold text-xs sm:text-sm">
+              {formatRupiahNominal(tx.amount)}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs sm:text-sm text-[#1E293B]">
+            <p className="font-bold truncate flex items-center gap-1.5">
+              <Mail className="w-3.5 h-3.5 text-[#1574FF] shrink-0" />
+              <span>
+                Email:{' '}
+                <strong className="text-[#1574FF]">
+                  {tx.user_email || '-'}
+                </strong>
+                {matchedProfile ? ` (${matchedProfile.full_name})` : ''}
+              </span>
+            </p>
+            <p className="font-bold truncate flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-[#FF4817] shrink-0" />
+              <span>
+                Pengirim / Catatan:{' '}
+                <strong className="text-[#1E293B]">{tx.sender_name || '-'}</strong>
+              </span>
+            </p>
+          </div>
+
+          <p className="text-xs font-semibold text-[#64748B] flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 shrink-0" />
+            <span>Waktu pengajuan: {formatDateTimeId(tx.created_at)}</span>
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            disabled={Boolean(processingTxId)}
+            onClick={() => handleApproveTransaction(tx)}
+            className="min-h-[42px] px-4 py-2 rounded-full bg-[#00D614] hover:bg-[#00B811] disabled:opacity-60 text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-colors cursor-pointer"
+          >
+            {isProcessingThis ? (
+              <RefreshCw className="w-4 h-4 animate-spin" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4" />
+            )}
+            <span>Aktifkan Paket</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={Boolean(processingTxId)}
+            onClick={() => handleRejectTransaction(tx)}
+            className="min-h-[42px] px-4 py-2 rounded-full bg-[#FEE2E2] hover:bg-[#FECACA] disabled:opacity-60 border border-[#FCA5A5] text-[#B91C1C] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+          >
+            <XCircle className="w-4 h-4" />
+            <span>Tolak</span>
+          </button>
+        </div>
+      </article>
+    );
+  };
+
   const tabs = [
     {
       id: 'ringkasan',
       label: 'Ringkasan',
       badge: null,
       icon: Sparkles,
+    },
+    {
+      id: 'pembayaran',
+      label: 'Permintaan Upgrade',
+      badge: pendingTransactions.length,
+      icon: Crown,
     },
     {
       id: 'cerita',
@@ -652,6 +835,36 @@ export default function AdminDashboardPage() {
            =================================================================== */}
         {activeTab === 'ringkasan' && (
           <section aria-label="Ringkasan Statistik Bukuna" className="space-y-6">
+            {/* Antrean Cepat Permintaan Upgrade QRIS Berstatus PENDING */}
+            {pendingTransactions.length > 0 && (
+              <div className="bg-[#FEFCE8] border-2 border-[#FF4817] rounded-[30px] p-5 sm:p-6 shadow-lg space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-heading font-extrabold text-lg sm:text-xl text-[#1E293B] flex items-center gap-2">
+                      <Crown className="w-5 h-5 text-[#FF4817]" />
+                      <span>
+                        Permintaan Upgrade Paket Menunggu Verifikasi ({pendingTransactions.length})
+                      </span>
+                    </h2>
+                    <p className="sub-help text-[#475569] mt-0.5">
+                      Periksa nama pengirim pembayaran QRIS di bawah ini, lalu klik <strong>Aktifkan Paket</strong> atau <strong>Tolak</strong>.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('pembayaran')}
+                    className="sub-chip px-3.5 py-1.5 rounded-full bg-[#1574FF] text-white font-extrabold self-start sm:self-auto cursor-pointer"
+                  >
+                    Buka Tab Permintaan Upgrade →
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {pendingTransactions.map((tx) => renderPendingTransactionRow(tx))}
+                </div>
+              </div>
+            )}
+
             {/* 4 Kartu Statistik Utama */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
               {/* Kartu 1: Total Koleksi Cerita */}
@@ -1219,6 +1432,52 @@ export default function AdminDashboardPage() {
                 <h3 className="font-heading font-extrabold text-xl text-[#1E293B]">
                   Belum Ada Pengguna Terdaftar
                 </h3>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ===================================================================
+            TAB 5: VERIFIKASI PERMINTAAN UPGRADE QRIS (PENDING TRANSACTIONS)
+           =================================================================== */}
+        {activeTab === 'pembayaran' && (
+          <section
+            aria-label="Permintaan Upgrade Bukuna Premium"
+            className="space-y-5"
+          >
+            <div className="bg-white border-2 border-[#DBEAFE] rounded-[28px] p-5 sm:p-6 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="font-heading font-extrabold text-xl sm:text-2xl text-[#1574FF]">
+                  Permintaan Upgrade Bukuna Premium ({pendingTransactions.length} Menunggu)
+                </h2>
+                <p className="sub-section text-[#475569] mt-0.5">
+                  Daftar konfirmasi pembayaran Simulasi QRIS berstatus{' '}
+                  <code className="text-[#FF4817] font-bold">PENDING</code> dari tabel{' '}
+                  <code className="text-[#FF4817] font-bold">public.transactions</code>.
+                </p>
+              </div>
+            </div>
+
+            {initialLoading && pendingTransactions.length === 0 ? (
+              <div className="py-12 text-center bg-white rounded-[30px] border-2 border-[#DBEAFE] shadow-md">
+                <Sparkles className="w-10 h-10 text-[#1574FF] mx-auto mb-2" />
+                <p className="font-heading font-bold text-lg text-[#1E293B]">
+                  Memuat daftar permintaan upgrade dari Supabase...
+                </p>
+              </div>
+            ) : pendingTransactions.length > 0 ? (
+              <div className="space-y-3.5">
+                {pendingTransactions.map((tx) => renderPendingTransactionRow(tx))}
+              </div>
+            ) : (
+              <div className="bg-white border-2 border-[#DBEAFE] rounded-[30px] p-10 text-center shadow-md">
+                <CheckCircle2 className="w-12 h-12 text-[#00D614] mx-auto mb-2" />
+                <h3 className="font-heading font-extrabold text-xl text-[#1E293B]">
+                  Tidak Ada Permintaan Upgrade yang Menunggu
+                </h3>
+                <p className="sub-section text-[#475569] mt-1">
+                  Seluruh pengajuan pembayaran QRIS Bukuna Premium yang berstatus PENDING akan muncul di sini.
+                </p>
               </div>
             )}
           </section>

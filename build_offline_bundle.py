@@ -1113,6 +1113,7 @@ input::placeholder, textarea::placeholder { color: #64748B; opacity: 1; }
 .w-56 { width: 14rem; }
 .w-60 { width: 15rem; }
 .w-72 { width: 18rem; } .h-72 { height: 18rem; }
+.w-\[220px\] { width: 220px; } .h-\[220px\] { height: 220px; }
 .h-2 { height: 0.5rem; }
 
 .aspect-square { aspect-ratio: 1 / 1; }
@@ -1140,6 +1141,7 @@ input::placeholder, textarea::placeholder { color: #64748B; opacity: 1; }
 .-translate-y-1\/2 { transform: translateY(-50%); }
 .-translate-x-1\/2 { transform: translateX(-50%); }
 .z-10 { z-index: 10; } .z-20 { z-index: 20; } .z-30 { z-index: 30; } .z-50 { z-index: 50; }
+.z-\[60\] { z-index: 60; } .z-\[70\] { z-index: 70; }
 
 /* Gaps & Spacing */
 .gap-1 { gap: 0.25rem; }

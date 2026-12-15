@@ -549,43 +549,79 @@ CREATE POLICY "Pengguna dapat menghapus cerita dari koleksinya sendiri"
   USING (auth.uid() = user_id);
 
 -- =============================================================================
--- BAGIAN 7: TABEL TRANSAKSI PEMBAYARAN MIDTRANS (public.transactions)
+-- BAGIAN 7: TABEL TRANSAKSI PEMBAYARAN QRIS & UPGRADE PAKET (public.transactions)
 -- =============================================================================
 
 CREATE TABLE IF NOT EXISTS public.transactions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  order_id TEXT UNIQUE NOT NULL,
+  order_id TEXT UNIQUE DEFAULT ('QRIS-' || gen_random_uuid()::text),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  plan_tier TEXT NOT NULL CHECK (UPPER(plan_tier) IN ('PREMIUM_GENERAL', 'PREMIUM_GURU')),
-  amount INTEGER NOT NULL CHECK (amount >= 0),
+  user_email TEXT NULL,
+  plan TEXT NULL,
+  plan_tier TEXT NULL,
+  amount INTEGER NOT NULL DEFAULT 0 CHECK (amount >= 0),
+  sender_name TEXT NULL,
   snap_token TEXT NULL,
-  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (UPPER(status) IN ('PENDING', 'PAID', 'FAILED', 'EXPIRED')),
+  status TEXT NOT NULL DEFAULT 'PENDING',
   paid_at TIMESTAMPTZ NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS order_id TEXT;
+ALTER TABLE public.transactions ALTER COLUMN order_id DROP NOT NULL;
+ALTER TABLE public.transactions ALTER COLUMN order_id SET DEFAULT ('QRIS-' || gen_random_uuid()::text);
 ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE;
-ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS plan_tier TEXT;
+ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS user_email TEXT NULL;
+ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS plan TEXT NULL;
+ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS plan_tier TEXT NULL;
+ALTER TABLE public.transactions ALTER COLUMN plan_tier DROP NOT NULL;
 ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS amount INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS sender_name TEXT NULL;
 ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS snap_token TEXT NULL;
 ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'PENDING';
 ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ NULL;
 ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
+ALTER TABLE public.transactions DROP CONSTRAINT IF EXISTS transactions_plan_tier_check;
+ALTER TABLE public.transactions DROP CONSTRAINT IF EXISTS transactions_plan_check;
+ALTER TABLE public.transactions DROP CONSTRAINT IF EXISTS transactions_status_check;
+
+ALTER TABLE public.transactions
+  ADD CONSTRAINT transactions_status_check
+  CHECK (UPPER(status) IN ('PENDING', 'APPROVED', 'REJECTED', 'PAID', 'FAILED', 'EXPIRED'));
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_order_id ON public.transactions (order_id);
 CREATE INDEX IF NOT EXISTS idx_transactions_user_id ON public.transactions (user_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_status ON public.transactions (status);
 
-COMMENT ON TABLE public.transactions IS 'Catatan transaksi pembayaran paket Bukuna Premium melalui Midtrans Snap.';
+COMMENT ON TABLE public.transactions IS 'Catatan transaksi pembayaran paket Bukuna Premium (Simulasi QRIS dengan verifikasi Admin & arsip Midtrans).';
 
 ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
 
-GRANT SELECT ON TABLE public.transactions TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.transactions TO authenticated;
 
 DROP POLICY IF EXISTS "Pengguna dapat membaca riwayat transaksinya sendiri" ON public.transactions;
+DROP POLICY IF EXISTS "Pengguna dapat mengirim konfirmasi pembayaran QRIS sendiri" ON public.transactions;
+DROP POLICY IF EXISTS "Admin dapat memverifikasi status transaksi pembayaran" ON public.transactions;
 
 CREATE POLICY "Pengguna dapat membaca riwayat transaksinya sendiri"
   ON public.transactions
   FOR SELECT
   TO authenticated
   USING (auth.uid() = user_id OR public.is_bukuna_admin());
+
+CREATE POLICY "Pengguna dapat mengirim konfirmasi pembayaran QRIS sendiri"
+  ON public.transactions
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    auth.uid() = user_id
+    AND UPPER(COALESCE(status, 'PENDING')) = 'PENDING'
+  );
+
+CREATE POLICY "Admin dapat memverifikasi status transaksi pembayaran"
+  ON public.transactions
+  FOR UPDATE
+  TO authenticated
+  USING (public.is_bukuna_admin())
+  WITH CHECK (public.is_bukuna_admin());

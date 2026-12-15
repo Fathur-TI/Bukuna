@@ -150,6 +150,7 @@ input::placeholder, textarea::placeholder { color: #64748B; opacity: 1; }
 .w-56 { width: 14rem; }
 .w-60 { width: 15rem; }
 .w-72 { width: 18rem; } .h-72 { height: 18rem; }
+.w-\[220px\] { width: 220px; } .h-\[220px\] { height: 220px; }
 .h-2 { height: 0.5rem; }
 
 .aspect-square { aspect-ratio: 1 / 1; }
@@ -177,6 +178,7 @@ input::placeholder, textarea::placeholder { color: #64748B; opacity: 1; }
 .-translate-y-1\/2 { transform: translateY(-50%); }
 .-translate-x-1\/2 { transform: translateX(-50%); }
 .z-10 { z-index: 10; } .z-20 { z-index: 20; } .z-30 { z-index: 30; } .z-50 { z-index: 50; }
+.z-\[60\] { z-index: 60; } .z-\[70\] { z-index: 70; }
 
 /* Gaps & Spacing */
 .gap-1 { gap: 0.25rem; }
@@ -1786,8 +1788,8 @@ const PLAN_CATALOG = [
     name: 'Premium General',
     shortLabel: 'Premium',
     badgeLabel: 'Favorit Keluarga',
-    priceAmount: 29000,
-    priceLabel: 'Rp 29.000',
+    priceAmount: 50000,
+    priceLabel: 'Rp50.000',
     tagline: 'Pengalaman membaca imajinatif dengan suara interaktif & nama anak!',
     accentBg: 'bg-white',
     badgeClass: 'bg-[#FF40E9] text-white',
@@ -1805,8 +1807,8 @@ const PLAN_CATALOG = [
     name: 'Premium Khusus Guru',
     shortLabel: 'Premium Guru',
     badgeLabel: 'Terlengkap Untuk Kelas',
-    priceAmount: 49000,
-    priceLabel: 'Rp 49.000',
+    priceAmount: 75000,
+    priceLabel: 'Rp75.000',
     tagline: 'Perangkat mengajar lengkap untuk TK/PAUD dan SD kelas awal.',
     accentBg: 'bg-white',
     badgeClass: 'bg-[#FFF200] text-[#1E293B]',
@@ -2795,208 +2797,173 @@ return { isAuthInDemoMode, translateAuthError, setDemoUserPlanTier, fetchOrEnsur
 
 
 // === MODULE: src/services/paymentService.js ===
-const { ensureMidtransSnapLoaded, createMidtransPayment, verifyMidtransPaymentOrder } = (function() {
+const { DEMO_TRANSACTIONS_KEY, formatRupiahNominal, buildQrisSimulationUrl, readDemoTransactions, writeDemoTransactions, submitQrisPaymentRequest } = (function() {
 
-const MIDTRANS_SNAP_SANDBOX_URL =
-  'https://app.sandbox.midtrans.com/snap/snap.js';
 
-function readMidtransClientKey() {
+
+const DEMO_TRANSACTIONS_KEY = 'bukuna_qris_transactions_v1';
+
+/**
+ * Format angka nominal ke format Rupiah (contoh: 50000 -> "Rp50.000")
+ */
+function formatRupiahNominal(amount) {
+  const numeric = Math.max(0, Math.round(Number(amount) || 0));
+  return `Rp${numeric.toLocaleString('id-ID')}`;
+}
+
+/**
+ * Membuat URL gambar QR Code otomatis untuk Simulasi Pembayaran QRIS Bukuna
+ * Format wajib: https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=BUKUNA-SIMULASI-QRIS-{PLAN}-{AMOUNT}
+ */
+function buildQrisSimulationUrl(planTier, amount) {
+  const cleanPlan = normalizePlanTier(planTier);
+  const cleanAmount = Math.max(0, Math.round(Number(amount) || 0));
+  const qrPayload = `BUKUNA-SIMULASI-QRIS-${cleanPlan}-${cleanAmount}`;
+  return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
+    qrPayload
+  )}`;
+}
+
+function readDemoTransactions() {
   try {
-    const metaEnv =
-      true && (window.__BUKUNA_ENV__ || {})
-        ? (window.__BUKUNA_ENV__ || {})
-        : {};
-    const winEnv =
-      typeof window !== 'undefined' && window.__BUKUNA_ENV__
-        ? window.__BUKUNA_ENV__
-        : {};
-
-    const raw = String(
-      metaEnv.VITE_MIDTRANS_CLIENT_KEY ||
-        winEnv.VITE_MIDTRANS_CLIENT_KEY ||
-        ''
-    ).trim();
-
-    if (!raw || raw.includes('VITE_MIDTRANS_CLIENT_KEY')) {
-      return '';
-    }
-    return raw;
+    const raw = localStorage.getItem(DEMO_TRANSACTIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return '';
+    return [];
+  }
+}
+
+function writeDemoTransactions(list) {
+  try {
+    localStorage.setItem(DEMO_TRANSACTIONS_KEY, JSON.stringify(list || []));
+  } catch {
+    // Abaikan jika localStorage penuh / tidak tersedia
   }
 }
 
 /**
- * Memastikan script Midtrans Snap Sandbox (`window.snap`) siap digunakan
- * dan memiliki `data-client-key` yang valid dari `VITE_MIDTRANS_CLIENT_KEY`.
+ * Menyimpan pengajuan pembayaran Simulasi QRIS ke tabel `public.transactions` Supabase
+ * dengan status `'PENDING'` untuk diverifikasi oleh Admin di `/admin`.
  */
-function ensureMidtransSnapLoaded() {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return Promise.resolve(null);
-  }
+async function submitQrisPaymentRequest({
+  userId,
+  userEmail,
+  plan,
+  amount,
+  senderName,
+}) {
+  const cleanPlan = normalizePlanTier(plan);
+  const cleanAmount = Math.max(0, Math.round(Number(amount) || 0));
+  const cleanSender = String(senderName || '').trim();
+  const cleanEmail = String(userEmail || '').trim();
 
-  const clientKey = readMidtransClientKey();
-
-  const existingScript = document.querySelector(
-    `script[src="${MIDTRANS_SNAP_SANDBOX_URL}"]`
-  );
-  const existingAttr = existingScript
-    ? String(existingScript.getAttribute('data-client-key') || '').trim()
-    : '';
-  const hasUnresolvedPlaceholder =
-    !existingAttr || existingAttr.includes('VITE_MIDTRANS_CLIENT_KEY');
-
-  if (
-    window.snap &&
-    typeof window.snap.pay === 'function' &&
-    (!clientKey || !hasUnresolvedPlaceholder)
-  ) {
-    return Promise.resolve(window.snap);
-  }
-
-  if (!clientKey && hasUnresolvedPlaceholder) {
-    if (window.snap && typeof window.snap.pay === 'function') {
-      return Promise.resolve(window.snap);
-    }
-    return Promise.resolve(null);
-  }
-
-  return new Promise((resolve, reject) => {
-    if (existingScript && hasUnresolvedPlaceholder && clientKey) {
-      existingScript.remove();
-    }
-
-    const script = document.createElement('script');
-    script.type = 'text/javascript';
-    script.src = MIDTRANS_SNAP_SANDBOX_URL;
-    if (clientKey) {
-      script.setAttribute('data-client-key', clientKey);
-    }
-    script.onload = () => {
-      if (window.snap && typeof window.snap.pay === 'function') {
-        resolve(window.snap);
-      } else {
-        reject(new Error('Modul Midtrans Snap tidak ditemukan setelah dimuat.'));
-      }
-    };
-    script.onerror = () => {
-      reject(
-        new Error(
-          'Gagal memuat script Midtrans Snap Sandbox. Periksa koneksi internet Anda.'
-        )
-      );
-    };
-    document.head.appendChild(script);
-  });
-}
-
-async function extractFunctionsErrorMessage(error, fallbackMsg) {
-  if (!error) return fallbackMsg;
-  try {
-    if (error.context && typeof error.context.json === 'function') {
-      const errJson = await error.context.json();
-      if (errJson && errJson.error) {
-        return String(errJson.error);
-      }
-    }
-  } catch {
-    // Abaikan jika body bukan JSON
-  }
-  return error.message || fallbackMsg;
-}
-
-/**
- * Memanggil Supabase Edge Function `create-payment` untuk membuat transaksi Midtrans Snap
- */
-async function createMidtransPayment(planTier) {
-  if (!isSupabaseConfigured || !supabase) {
+  if (!userId) {
     return {
       ok: false,
-      error: 'Koneksi Supabase belum aktif.',
+      error: 'Sesi pengguna tidak ditemukan. Silakan masuk terlebih dahulu.',
+    };
+  }
+
+  if (!cleanSender) {
+    return {
+      ok: false,
+      error: 'Mohon isi nama pengirim atau catatan pembayaran terlebih dahulu.',
+    };
+  }
+
+  const orderId = `BUKUNA-QRIS-${Date.now()}-${String(userId).slice(0, 6)}`;
+  const nowIso = new Date().toISOString();
+
+  // Mode Demo / Offline preview.html
+  if (isAuthInDemoMode() || !isSupabaseConfigured || !supabase) {
+    const demoEntry = {
+      id: `tx-demo-${Date.now()}`,
+      order_id: orderId,
+      user_id: String(userId),
+      user_email: cleanEmail || 'demo@bukuna.id',
+      plan: cleanPlan,
+      plan_tier: cleanPlan,
+      amount: cleanAmount,
+      sender_name: cleanSender,
+      status: 'PENDING',
+      created_at: nowIso,
+    };
+    const existing = readDemoTransactions();
+    writeDemoTransactions([demoEntry, ...existing]);
+    return {
+      ok: true,
+      transaction: demoEntry,
+      isDemoMode: true,
     };
   }
 
   try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = sessionData?.session?.access_token;
+    // Payload lengkap yang mendukung baik kolom baru (`plan`, `user_email`, `sender_name`)
+    // maupun kolom skema awal (`order_id`, `plan_tier`) pada `public.transactions`.
+    let payload = {
+      order_id: orderId,
+      user_id: userId,
+      user_email: cleanEmail,
+      plan: cleanPlan,
+      plan_tier: cleanPlan,
+      amount: cleanAmount,
+      sender_name: cleanSender,
+      status: 'PENDING',
+    };
 
-    if (!accessToken) {
-      return {
-        ok: false,
-        error: 'Sesi login Anda tidak ditemukan. Silakan masuk kembali.',
-      };
-    }
+    let lastError = null;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const { data, error } = await supabase
+        .from('transactions')
+        .insert(payload)
+        .select('*')
+        .maybeSingle();
 
-    const { data, error } = await supabase.functions.invoke('create-payment', {
-      body: { plan_tier: planTier },
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    });
+      if (!error) {
+        return {
+          ok: true,
+          transaction: data || payload,
+          isDemoMode: false,
+        };
+      }
 
-    if (error) {
-      const msg = await extractFunctionsErrorMessage(
-        error,
-        'Gagal membuat sesi pembayaran Midtrans.'
-      );
-      return { ok: false, error: msg };
-    }
+      lastError = error;
+      const errMsg = String(error.message || '');
+      // Jika database belum memiliki salah satu kolom opsional, hapus kolom tsb lalu coba lagi
+      const missingColMatch =
+        errMsg.match(/Could not find the '([^']+)' column/i) ||
+        errMsg.match(/column "([^"]+)" of relation "transactions" does not exist/i);
 
-    if (!data || !data.snap_token) {
-      return {
-        ok: false,
-        error:
-          (data && data.error) ||
-          'Token pembayaran (snap_token) tidak diterima dari server.',
-      };
+      if (missingColMatch && missingColMatch[1] && missingColMatch[1] in payload) {
+        const missingCol = missingColMatch[1];
+        const nextPayload = { ...payload };
+        delete nextPayload[missingCol];
+        payload = nextPayload;
+        continue;
+      }
+
+      break;
     }
 
     return {
-      ok: true,
-      snap_token: data.snap_token,
-      order_id: data.order_id,
-      gross_amount: data.gross_amount,
-      redirect_url: data.redirect_url || null,
+      ok: false,
+      error:
+        (lastError && lastError.message) ||
+        'Gagal menyimpan konfirmasi pembayaran ke tabel transactions. Pastikan skema SQL terbaru pada supabase/schema.sql sudah dijalankan.',
     };
   } catch (err) {
     return {
       ok: false,
       error:
         (err && err.message) ||
-        'Terjadi kendala jaringan saat menghubungi layanan pembayaran.',
+        'Terjadi kendala jaringan saat mengirim konfirmasi pembayaran.',
     };
   }
 }
 
-/**
- * Verifikasi cepat pasca `onSuccess` Snap ke Edge Function agar `profiles.plan_tier`
- * langsung sinkron meskipun notifikasi webhook Midtrans masih dalam antrean kirim.
- */
-async function verifyMidtransPaymentOrder(orderId) {
-  if (!isSupabaseConfigured || !supabase || !orderId) {
-    return { ok: false };
-  }
-
-  try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = sessionData?.session?.access_token;
-    if (!accessToken) return { ok: false };
-
-    const { data, error } = await supabase.functions.invoke('create-payment', {
-      body: { action: 'verify', order_id: orderId },
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    });
-
-    if (error) return { ok: false };
-    return { ok: true, ...(data || {}) };
-  } catch {
-    return { ok: false };
-  }
-}
-
-return { ensureMidtransSnapLoaded, createMidtransPayment, verifyMidtransPaymentOrder };
+return { DEMO_TRANSACTIONS_KEY, formatRupiahNominal, buildQrisSimulationUrl, readDemoTransactions, writeDemoTransactions, submitQrisPaymentRequest };
 })();
 
 
@@ -6262,7 +6229,8 @@ return { printStoryHdPdf, printActivityWorksheet };
 
 
 // === MODULE: src/services/adminService.js ===
-const { slugifyStoryTitle, isUserAdmin, normalizeDbStoryToBukuna, buildDbStoryPayload, fetchCatalogStories, upsertCatalogStory, deleteCatalogStory, fetchAllCommentsForAdmin, adminDeleteComment, fetchAllProfilesForAdmin, updateUserPlanTier } = (function() {
+const { slugifyStoryTitle, isUserAdmin, normalizeDbStoryToBukuna, buildDbStoryPayload, fetchCatalogStories, upsertCatalogStory, deleteCatalogStory, fetchAllCommentsForAdmin, adminDeleteComment, fetchAllProfilesForAdmin, updateUserPlanTier, fetchPendingTransactionsForAdmin, approveUpgradeTransaction, rejectUpgradeTransaction } = (function() {
+
 
 
 
@@ -7044,7 +7012,246 @@ async function updateUserPlanTier(userId, nextPlanTier) {
   }
 }
 
-return { slugifyStoryTitle, isUserAdmin, normalizeDbStoryToBukuna, buildDbStoryPayload, fetchCatalogStories, upsertCatalogStory, deleteCatalogStory, fetchAllCommentsForAdmin, adminDeleteComment, fetchAllProfilesForAdmin, updateUserPlanTier };
+/**
+ * 8. AMBIL DAFTAR PERMINTAAN UPGRADE BERSTATUS `'PENDING'` DARI `public.transactions`
+ */
+async function fetchPendingTransactionsForAdmin() {
+  if (isAuthInDemoMode() || !isSupabaseConfigured || !supabase) {
+    const demoList = readDemoTransactions().filter(
+      (item) => String(item?.status || '').toUpperCase() === 'PENDING'
+    );
+    return {
+      ok: true,
+      transactions: demoList.map((row) => ({
+        id: String(row.id || row.order_id || `tx-${Date.now()}`),
+        order_id: row.order_id || '',
+        user_id: String(row.user_id || ''),
+        user_email: row.user_email || '-',
+        plan: normalizePlanTier(row.plan || row.plan_tier),
+        amount: Number(row.amount) || 0,
+        sender_name: row.sender_name || '-',
+        status: 'PENDING',
+        created_at: row.created_at || new Date().toISOString(),
+      })),
+    };
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select('*')
+      .eq('status', 'PENDING')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      return {
+        ok: false,
+        transactions: [],
+        error:
+          error.message ||
+          'Gagal memuat daftar permintaan upgrade dari tabel transactions.',
+      };
+    }
+
+    const formatted = (Array.isArray(data) ? data : []).map((row) => ({
+      id: row.id ? String(row.id) : '',
+      order_id: row.order_id ? String(row.order_id) : '',
+      user_id: row.user_id ? String(row.user_id) : '',
+      user_email: row.user_email || '',
+      plan: normalizePlanTier(row.plan || row.plan_tier),
+      amount: Number(row.amount) || 0,
+      sender_name: row.sender_name || '-',
+      status: String(row.status || 'PENDING').toUpperCase(),
+      created_at: row.created_at || new Date().toISOString(),
+    }));
+
+    return { ok: true, transactions: formatted };
+  } catch (err) {
+    return {
+      ok: false,
+      transactions: [],
+      error:
+        (err && err.message) ||
+        'Terjadi kendala saat memuat daftar permintaan upgrade.',
+    };
+  }
+}
+
+/**
+ * 9. SETUJUI & AKTIFKAN PAKET DARI TRANSAKSI QRIS (`status = 'APPROVED'` + update `profiles.plan_tier`)
+ */
+async function approveUpgradeTransaction(transaction) {
+  if (!transaction || (!transaction.id && !transaction.order_id)) {
+    return { ok: false, error: 'Data transaksi tidak valid.' };
+  }
+
+  const targetPlan = normalizePlanTier(
+    transaction.plan || transaction.plan_tier
+  );
+  if (
+    targetPlan !== PLAN_TIERS.PREMIUM_GENERAL &&
+    targetPlan !== PLAN_TIERS.PREMIUM_GURU
+  ) {
+    return {
+      ok: false,
+      error: 'Jenis paket pada transaksi tidak valid untuk diaktifkan.',
+    };
+  }
+
+  if (!transaction.user_id) {
+    return {
+      ok: false,
+      error: 'ID pengguna pada transaksi tidak ditemukan.',
+    };
+  }
+
+  if (isAuthInDemoMode() || !isSupabaseConfigured || !supabase) {
+    const updated = readDemoTransactions().map((item) =>
+      item.id === transaction.id ||
+      (transaction.order_id && item.order_id === transaction.order_id)
+        ? {
+            ...item,
+            status: 'APPROVED',
+            paid_at: new Date().toISOString(),
+          }
+        : item
+    );
+    writeDemoTransactions(updated);
+    return {
+      ok: true,
+      plan_tier: targetPlan,
+      user_id: String(transaction.user_id),
+    };
+  }
+
+  try {
+    // 1. Aktifkan paket (`plan_tier`) pengguna terlebih dahulu pada tabel `public.profiles`
+    const profileRes = await updateUserPlanTier(transaction.user_id, targetPlan);
+    if (!profileRes || !profileRes.ok) {
+      return {
+        ok: false,
+        error:
+          (profileRes && profileRes.error) ||
+          'Gagal mengaktifkan paket pengguna pada tabel profiles.',
+      };
+    }
+
+    // 2. Ubah status transaksi pada `public.transactions` menjadi `'APPROVED'`
+    const matchColumn = transaction.id ? 'id' : 'order_id';
+    const matchValue = transaction.id || transaction.order_id;
+
+    let { data: txData, error: txErr } = await supabase
+      .from('transactions')
+      .update({
+        status: 'APPROVED',
+        paid_at: new Date().toISOString(),
+      })
+      .eq(matchColumn, matchValue)
+      .select('*')
+      .maybeSingle();
+
+    // Fallback jika tabel transactions belum memiliki kolom opsional `paid_at`
+    if (txErr && String(txErr.message || '').includes('paid_at')) {
+      const retry = await supabase
+        .from('transactions')
+        .update({ status: 'APPROVED' })
+        .eq(matchColumn, matchValue)
+        .select('*')
+        .maybeSingle();
+      txData = retry.data;
+      txErr = retry.error;
+    }
+
+    if (txErr) {
+      return {
+        ok: false,
+        error: `Paket pengguna telah diupdate, namun status transaksi gagal diubah menjadi APPROVED: ${txErr.message}. Pastikan constraint & RLS terbaru pada supabase/schema.sql sudah dijalankan.`,
+      };
+    }
+
+    if (!txData) {
+      return {
+        ok: false,
+        error:
+          'Kebijakan RLS pada tabel transactions menolak perubahan status menjadi APPROVED. Jalankan bagian BAGIAN 7 pada supabase/schema.sql.',
+      };
+    }
+
+    return {
+      ok: true,
+      plan_tier: targetPlan,
+      user_id: String(transaction.user_id),
+      transaction: txData,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        (err && err.message) ||
+        'Terjadi kendala saat menyetujui transaksi upgrade.',
+    };
+  }
+}
+
+/**
+ * 10. TOLAK PERMINTAAN UPGRADE TRANSAKSI QRIS (`status = 'REJECTED'`)
+ */
+async function rejectUpgradeTransaction(transaction) {
+  if (!transaction || (!transaction.id && !transaction.order_id)) {
+    return { ok: false, error: 'Data transaksi tidak valid.' };
+  }
+
+  if (isAuthInDemoMode() || !isSupabaseConfigured || !supabase) {
+    const updated = readDemoTransactions().map((item) =>
+      item.id === transaction.id ||
+      (transaction.order_id && item.order_id === transaction.order_id)
+        ? { ...item, status: 'REJECTED' }
+        : item
+    );
+    writeDemoTransactions(updated);
+    return { ok: true };
+  }
+
+  try {
+    const matchColumn = transaction.id ? 'id' : 'order_id';
+    const matchValue = transaction.id || transaction.order_id;
+
+    const { data, error } = await supabase
+      .from('transactions')
+      .update({ status: 'REJECTED' })
+      .eq(matchColumn, matchValue)
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      return {
+        ok: false,
+        error:
+          error.message ||
+          'Gagal menolak permintaan upgrade. Pastikan constraint & RLS terbaru pada supabase/schema.sql sudah dijalankan.',
+      };
+    }
+
+    if (!data) {
+      return {
+        ok: false,
+        error:
+          'Kebijakan RLS pada tabel transactions menolak perubahan status menjadi REJECTED. Jalankan bagian BAGIAN 7 pada supabase/schema.sql.',
+      };
+    }
+
+    return { ok: true, transaction: data };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        (err && err.message) ||
+        'Terjadi kendala saat menolak permintaan upgrade.',
+    };
+  }
+}
+
+return { slugifyStoryTitle, isUserAdmin, normalizeDbStoryToBukuna, buildDbStoryPayload, fetchCatalogStories, upsertCatalogStory, deleteCatalogStory, fetchAllCommentsForAdmin, adminDeleteComment, fetchAllProfilesForAdmin, updateUserPlanTier, fetchPendingTransactionsForAdmin, approveUpgradeTransaction, rejectUpgradeTransaction };
 })();
 
 
@@ -9274,6 +9481,7 @@ const { PricingPlansView } = (function() {
 
 /**
  * Tampilan Perbandingan 3 Paket Keanggotaan BUKUNA ("General Gratis", "Premium General", "Premium Khusus Guru")
+ * beserta Modal Simulasi Pembayaran QRIS dengan Konfirmasi Admin.
  * Digunakan di halaman `/paket` maupun di dalam `PricingModal`.
  */
 function PricingPlansView({
@@ -9288,11 +9496,14 @@ function PricingPlansView({
     isAdmin,
     isDemoMode,
     refreshUserProfile,
-    switchDemoPlanTier,
     showToast,
   } = useBukuna();
 
-  const [processingPlanId, setProcessingPlanId] = useState(null);
+  // State Modal Simulasi Pembayaran QRIS
+  const [qrisModalPlan, setQrisModalPlan] = useState(null);
+  const [senderName, setSenderName] = useState('');
+  const [qrisError, setQrisError] = useState('');
+  const [submittingQris, setSubmittingQris] = useState(false);
 
   // Tarik ulang baris `profiles` (`select('*')` termasuk `plan_tier`) setiap kali modal/halaman Bukuna Premium dibuka
   useEffect(() => {
@@ -9301,21 +9512,26 @@ function PricingPlansView({
     }
   }, [isDemoMode, refreshUserProfile]);
 
-  const handleSelectPlan = async (plan) => {
-    if (processingPlanId) return;
+  const handleOpenQrisModal = (plan) => {
+    setQrisError('');
+    setSenderName('');
+    setQrisModalPlan(plan);
+  };
+
+  const handleCloseQrisModal = () => {
+    if (submittingQris) return;
+    setQrisModalPlan(null);
+    setSenderName('');
+    setQrisError('');
+  };
+
+  const handleSelectPlan = (plan) => {
+    if (submittingQris) return;
 
     if (!user) {
       showToast('Silakan masuk terlebih dahulu untuk memilih paket Bukuna.');
       if (onCloseModal) onCloseModal();
       navigate('/masuk');
-      return;
-    }
-
-    if (isDemoMode) {
-      const res = switchDemoPlanTier(plan.id);
-      if (res) {
-        showToast(`Mode Demo: Paket aktif dialihkan ke "${plan.name}"!`);
-      }
       return;
     }
 
@@ -9329,106 +9545,61 @@ function PricingPlansView({
       return;
     }
 
-    // Pembayaran Otomatis Midtrans Snap Sandbox untuk `PREMIUM_GENERAL` & `PREMIUM_GURU`
-    setProcessingPlanId(plan.id);
+    // Buka Modal Simulasi Pembayaran QRIS (tanpa memanggil Midtrans Snap)
+    handleOpenQrisModal(plan);
+  };
+
+  const handleConfirmQrisPaid = async (e) => {
+    e.preventDefault();
+    if (!qrisModalPlan || !user || submittingQris) return;
+
+    const cleanSender = String(senderName || '').trim();
+    if (!cleanSender) {
+      setQrisError('Mohon isi nama pengirim atau catatan pembayaran terlebih dahulu.');
+      return;
+    }
+
+    setQrisError('');
+    setSubmittingQris(true);
 
     try {
-      const [paymentRes, snapInstance] = await Promise.all([
-        createMidtransPayment(plan.id),
-        ensureMidtransSnapLoaded().catch(() => null),
-      ]);
-
-      if (!paymentRes || !paymentRes.ok || !paymentRes.snap_token) {
-        setProcessingPlanId(null);
-        showToast(
-          (paymentRes && paymentRes.error) ||
-            'Gagal memulai sesi pembayaran Midtrans. Silakan coba lagi.',
-          'error'
-        );
-        return;
-      }
-
-      const snap =
-        snapInstance ||
-        (typeof window !== 'undefined' && window.snap ? window.snap : null);
-
-      if (!snap || typeof snap.pay !== 'function') {
-        setProcessingPlanId(null);
-        showToast(
-          'Modul Midtrans Snap belum siap. Pastikan VITE_MIDTRANS_CLIENT_KEY sudah diatur dan koneksi internet stabil.',
-          'error'
-        );
-        return;
-      }
-
-      snap.pay(paymentRes.snap_token, {
-        onSuccess: async (result) => {
-          try {
-            const resolvedOrderId =
-              (result && result.order_id) || paymentRes.order_id;
-            if (resolvedOrderId) {
-              await verifyMidtransPaymentOrder(resolvedOrderId).catch(() => {});
-            }
-
-            let updatedUser = refreshUserProfile
-              ? await refreshUserProfile()
-              : null;
-
-            // Tunggu sejenak dan tarik ulang jika webhook Midtrans masih memproses update
-            if (!updatedUser || updatedUser.plan_tier !== plan.id) {
-              await new Promise((resolve) => setTimeout(resolve, 1500));
-              if (resolvedOrderId) {
-                await verifyMidtransPaymentOrder(resolvedOrderId).catch(
-                  () => {}
-                );
-              }
-              if (refreshUserProfile) {
-                updatedUser = await refreshUserProfile();
-              }
-            }
-          } finally {
-            setProcessingPlanId(null);
-          }
-
-          showToast(
-            `Pembayaran berhasil! Paket "${plan.name}" kamu kini aktif dan semua fitur telah terbuka.`
-          );
-
-          if (inModal && onCloseModal) {
-            onCloseModal();
-          }
-        },
-        onPending: (result) => {
-          setProcessingPlanId(null);
-          const pendingOrder =
-            (result && result.order_id) || paymentRes.order_id || '';
-          showToast(
-            `Menunggu penyelesaian pembayaran${
-              pendingOrder ? ` (${pendingOrder})` : ''
-            }. Paket akan aktif otomatis setelah pembayaran terkonfirmasi.`
-          );
-        },
-        onError: () => {
-          setProcessingPlanId(null);
-          showToast(
-            'Pembayaran belum berhasil diproses. Silakan coba kembali.',
-            'error'
-          );
-        },
-        onClose: () => {
-          setProcessingPlanId(null);
-          showToast('Pop-up pembayaran ditutup sebelum transaksi selesai.');
-        },
+      const res = await submitQrisPaymentRequest({
+        userId: user.id,
+        userEmail: user.email || '',
+        plan: qrisModalPlan.id,
+        amount: qrisModalPlan.priceAmount,
+        senderName: cleanSender,
       });
-    } catch (err) {
-      setProcessingPlanId(null);
+
+      if (!res || !res.ok) {
+        const errMsg =
+          (res && res.error) ||
+          'Gagal mengirim konfirmasi pembayaran. Silakan coba lagi.';
+        setQrisError(errMsg);
+        showToast(errMsg, 'error');
+        return;
+      }
+
+      const chosenPlanName = qrisModalPlan.name;
+      setQrisModalPlan(null);
+      setSenderName('');
+      setQrisError('');
+
+      if (inModal && onCloseModal) {
+        onCloseModal();
+      }
+
       showToast(
-        (err && err.message) ||
-          'Terjadi kendala saat membuka pembayaran Midtrans Snap.',
-        'error'
+        `Konfirmasi pembayaran "${chosenPlanName}" berhasil dikirim! Pembayaran sedang menunggu verifikasi Admin.`
       );
+    } finally {
+      setSubmittingQris(false);
     }
   };
+
+  const activeQrUrl = qrisModalPlan
+    ? buildQrisSimulationUrl(qrisModalPlan.id, qrisModalPlan.priceAmount)
+    : '';
 
   return (
     React.createElement("div", {className: "space-y-6"}, React.createElement("div", {className: "text-center max-w-3xl mx-auto"}, React.createElement("span", {className: "sub-chip inline-flex items-center gap-1.5 px-4 py-1 rounded-full bg-[#FF40E9] text-white font-extrabold uppercase tracking-wider mb-2.5 shadow-sm"}, React.createElement(Crown, {className: "w-4 h-4 text-[#FFF200]"}), React.createElement("span", null, "BUKUNA PREMIUM &amp; KEANGGOTAAN")), React.createElement("h1", {className: "font-heading font-extrabold text-2xl sm:text-3xl lg:text-4xl text-[#1574FF] leading-tight"}, "Pilih Paket Pendampingan Terbaik"), React.createElement("p", {className: "sub-section mt-2 text-[#475569]"}, "Tingkatkan pengalaman membaca anak bersama keluarga dan guru TK/PAUD dengan Audio Storybook, Personalisasi Nama, hingga Mode Proyektor Kelas."), reason && (
@@ -9438,8 +9609,6 @@ function PricingPlansView({
           const isGuruTier = plan.id === PLAN_TIERS.PREMIUM_GURU;
           const isPremiumTier = plan.id === PLAN_TIERS.PREMIUM_GENERAL;
           const isPaidPlan = isPremiumTier || isGuruTier;
-          const isProcessingThis = processingPlanId === plan.id;
-          const isAnyProcessing = Boolean(processingPlanId);
 
           return (
             React.createElement("article", {key: plan.id, className: `rounded-[30px] p-5 sm:p-6 shadow-xl border-2 flex flex-col justify-between transition-transform ${
@@ -9463,22 +9632,16 @@ function PricingPlansView({
                   )), Array.isArray(plan.limitations) &&
                     plan.limitations.map((lim) => (
                       React.createElement("li", {key: lim, className: "flex items-start gap-2.5 text-xs sm:text-sm font-medium text-slate-400"}, React.createElement(XCircle, {className: "w-4 h-4 text-slate-300 shrink-0 mt-0.5"}), React.createElement("span", null, lim))
-                    )))), React.createElement("div", {className: "mt-6 pt-4 border-t border-slate-200"}, React.createElement("button", {type: "button", disabled: isAnyProcessing || isCurrent, onClick: () => handleSelectPlan(plan), className: `w-full min-h-[48px] px-5 py-2.5 rounded-full font-heading font-extrabold text-sm sm:text-base transition-all shadow-md flex items-center justify-center gap-2 ${
+                    )))), React.createElement("div", {className: "mt-6 pt-4 border-t border-slate-200"}, React.createElement("button", {type: "button", disabled: isCurrent, onClick: () => handleSelectPlan(plan), className: `w-full min-h-[48px] px-5 py-2.5 rounded-full font-heading font-extrabold text-sm sm:text-base transition-all shadow-md flex items-center justify-center gap-2 ${
                     isCurrent
                       ? 'bg-[#00D614] text-white cursor-default'
-                      : isAnyProcessing
-                      ? 'opacity-70 cursor-wait bg-slate-200 text-slate-700'
                       : isGuruTier
                       ? 'bg-[#FFF200] hover:bg-[#FEF08A] text-[#1E293B] border-2 border-[#1574FF] cursor-pointer'
                       : isPremiumTier
                       ? 'bg-[#FF40E9] hover:bg-[#E028CC] text-white cursor-pointer'
                       : 'bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#1E293B] cursor-pointer'
-                  }`}, isProcessingThis ? (
-                    React.createElement(React.Fragment, null, React.createElement(RefreshCw, {className: "w-4 h-4 animate-spin shrink-0"}), React.createElement("span", null, "Memproses Pembayaran..."))
-                  ) : isCurrent ? (
+                  }`}, isCurrent ? (
                     React.createElement("span", null, "✓ Sedang Aktif")
-                  ) : isDemoMode ? (
-                    React.createElement("span", null, isPaidPlan ? 'Pilih Paket (Mode Demo)' : 'Paket Dasar (Demo)')
                   ) : isPaidPlan ? (
                     React.createElement("span", null, "Pilih Paket")
                   ) : !user ? (
@@ -9487,11 +9650,20 @@ function PricingPlansView({
                     React.createElement("span", null, "Paket Dasar")
                   ))))
           );
-        })), React.createElement("div", {className: "bg-[#E0F2FE] border-2 border-[#93C5FD] rounded-2xl p-4 text-center text-xs sm:text-sm text-[#1E293B]"}, isDemoMode ? (
-          React.createElement("span", null, React.createElement("strong", {className: "text-[#1574FF]"}, "Mode Demo Aktif:"), " Anda dapat mengklik paket mana saja di atas untuk langsung menguji fitur Premium &amp; Khusus Guru.")
-        ) : (
-          React.createElement("span", null, "Pembayaran diproses aman secara otomatis melalui Midtrans, dan paket langsung aktif begitu transaksi selesai. Butuh aktivasi kolektif sekolah? Hubungi tim Bukuna atau admin sekolah Anda.")
-        )))
+        })), React.createElement("div", {className: "bg-[#E0F2FE] border-2 border-[#93C5FD] rounded-2xl p-4 text-center text-xs sm:text-sm text-[#1E293B]"}, React.createElement("span", null, "Pilih paket Premium di atas untuk membayar melalui ", React.createElement("strong", null, "Simulasi QRIS"), ". Setelah Anda mengonfirmasi pembayaran, Admin Bukuna akan memverifikasi dan mengaktifkan paket Anda.")), qrisModalPlan && (
+        React.createElement("div", {role: "dialog", "aria-modal": "true", "aria-label": "Simulasi Pembayaran QRIS Bukuna", className: "fixed inset-0 z-[60] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto", onClick: handleCloseQrisModal}, React.createElement("div", {className: "w-full max-w-md bg-white border-4 border-[#1574FF] rounded-[32px] p-5 sm:p-7 shadow-2xl relative my-auto", onClick: (e) => e.stopPropagation()}, React.createElement("button", {type: "button", onClick: handleCloseQrisModal, disabled: submittingQris, "aria-label": "Tutup modal QRIS", className: "absolute top-4 right-4 w-9 h-9 rounded-full bg-[#E0F2FE] hover:bg-[#FF4817] text-[#1574FF] hover:text-white flex items-center justify-center transition-colors cursor-pointer"}, React.createElement(X, {className: "w-5 h-5"})), React.createElement("div", {className: "text-center pr-6 sm:pr-0"}, React.createElement("span", {className: "inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FFF200] border-2 border-[#FF4817] text-[#1E293B] font-heading font-extrabold text-xs uppercase tracking-wider shadow-xs"}, React.createElement(Sparkles, {className: "w-3.5 h-3.5 text-[#FF4817]"}), React.createElement("span", null, "Simulasi Pembayaran QRIS")), React.createElement("h2", {className: "font-heading font-extrabold text-xl sm:text-2xl text-[#1574FF] mt-2.5"}, qrisModalPlan.name), user?.email && (
+                React.createElement("p", {className: "text-xs font-bold text-[#64748B] mt-0.5 truncate"}, "Akun: ", user.email)
+              )), React.createElement("div", {className: "mt-4 bg-[#FFFDF5] border-2 border-[#DBEAFE] rounded-[24px] p-4 flex flex-col items-center text-center shadow-inner"}, React.createElement("div", {className: "bg-white p-3 rounded-2xl border-2 border-[#1574FF]/20 shadow-sm"}, React.createElement("img", {src: activeQrUrl, alt: `QR Code Simulasi Pembayaran QRIS ${qrisModalPlan.name}`, width: 220, height: 220, className: "w-[220px] h-[220px] object-contain mx-auto select-none"})), React.createElement("p", {className: "text-xs font-bold text-[#475569] mt-2.5"}, "Pindai kode QRIS simulasi di atas, lalu isi konfirmasi pembayaran di bawah ini.")), React.createElement("div", {className: "mt-4 bg-[#E0F2FE] border-2 border-[#93C5FD] rounded-2xl px-4 py-3 flex items-center justify-between gap-3"}, React.createElement("span", {className: "text-xs sm:text-sm font-extrabold text-[#1E293B]"}, "Total Nominal Tagihan"), React.createElement("span", {className: "font-heading font-extrabold text-xl sm:text-2xl text-[#1574FF]"}, formatRupiahNominal(qrisModalPlan.priceAmount))), React.createElement("form", {onSubmit: handleConfirmQrisPaid, className: "mt-4 space-y-3.5"}, React.createElement("div", null, React.createElement("label", {htmlFor: "qris-sender-name", className: "block font-heading font-bold text-xs sm:text-sm text-[#1E293B] mb-1.5 pl-1"}, "Nama Pengirim / Catatan Pembayaran ", React.createElement("span", {className: "text-[#FF4817]"}, "*")), React.createElement("input", {id: "qris-sender-name", name: "sender_name", type: "text", required: true, disabled: submittingQris, value: senderName, onChange: (e) => {
+                    setSenderName(e.target.value);
+                    if (qrisError) setQrisError('');
+                  }, placeholder: "Contoh: Ibu Rina / QRIS BCA - Paket Guru", className: "w-full min-h-[46px] rounded-2xl bg-[#F8FAFC] border-2 border-[#CBD5E1] focus:border-[#1574FF] focus:outline-none px-4 py-2.5 text-sm font-bold text-[#1E293B]"})), qrisError && (
+                React.createElement("div", {role: "alert", className: "p-3 rounded-2xl bg-[#FEE2E2] border-2 border-[#FCA5A5] text-[#B91C1C] text-xs font-bold flex items-start gap-2"}, React.createElement(AlertCircle, {className: "w-4 h-4 text-[#DC2626] shrink-0 mt-0.5"}), React.createElement("span", null, qrisError))
+              ), React.createElement("div", {className: "pt-1 flex flex-col sm:flex-row items-center gap-2.5"}, React.createElement("button", {type: "submit", disabled: submittingQris, className: "w-full min-h-[48px] px-5 py-2.5 rounded-full bg-[#00D614] hover:bg-[#00B811] disabled:opacity-70 text-white font-heading font-extrabold text-sm sm:text-base shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"}, submittingQris ? (
+                    React.createElement(React.Fragment, null, React.createElement(RefreshCw, {className: "w-4 h-4 animate-spin shrink-0"}), React.createElement("span", null, "Mengirim Konfirmasi..."))
+                  ) : (
+                    React.createElement(React.Fragment, null, React.createElement(Send, {className: "w-4 h-4 shrink-0"}), React.createElement("span", null, "Konfirmasi Sudah Bayar"))
+                  ))))))
+      ))
   );
 }
 
@@ -15340,6 +15512,7 @@ const { AdminDashboardPage } = (function() {
 
 
 
+
 const ADMIN_CATEGORIES = [
   'Petualangan',
   'Persahabatan',
@@ -15369,6 +15542,22 @@ function formatDateId(isoStr) {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
+    });
+  } catch {
+    return 'Baru saja';
+  }
+}
+
+function formatDateTimeId(isoStr) {
+  try {
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return 'Baru saja';
+    return d.toLocaleString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
     });
   } catch {
     return 'Baru saja';
@@ -15421,11 +15610,13 @@ function AdminDashboardPage() {
     showToast,
   } = useBukuna();
 
-  const [activeTab, setActiveTab] = useState('ringkasan'); // 'ringkasan' | 'cerita' | 'moderasi' | 'pengguna'
+  const [activeTab, setActiveTab] = useState('ringkasan'); // 'ringkasan' | 'pembayaran' | 'cerita' | 'moderasi' | 'pengguna'
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [commentsList, setCommentsList] = useState([]);
   const [profilesList, setProfilesList] = useState([]);
+  const [pendingTransactions, setPendingTransactions] = useState([]);
+  const [processingTxId, setProcessingTxId] = useState(null);
   const [updatingPlanUserId, setUpdatingPlanUserId] = useState(null);
   const hasFetchedOnceRef = useRef(false);
   const catalogStoriesRef = useRef(catalogStories);
@@ -15459,9 +15650,10 @@ function AdminDashboardPage() {
       }
 
       try {
-        const [catRes, profRes] = await Promise.all([
+        const [catRes, profRes, txRes] = await Promise.all([
           refreshCatalogStories(),
           fetchAllProfilesForAdmin(),
+          fetchPendingTransactionsForAdmin(),
         ]);
 
         const activeStories =
@@ -15473,6 +15665,9 @@ function AdminDashboardPage() {
 
         if (profRes && Array.isArray(profRes.profiles)) {
           setProfilesList(profRes.profiles);
+        }
+        if (txRes && Array.isArray(txRes.transactions)) {
+          setPendingTransactions(txRes.transactions);
         }
         if (cmtRes && Array.isArray(cmtRes.comments)) {
           setCommentsList(cmtRes.comments);
@@ -15805,12 +16000,101 @@ function AdminDashboardPage() {
     }
   };
 
+  const handleApproveTransaction = async (tx) => {
+    if (!tx || processingTxId) return;
+    const txKey = tx.id || tx.order_id;
+    setProcessingTxId(txKey);
+
+    try {
+      const res = await approveUpgradeTransaction(tx);
+      if (!res || !res.ok) {
+        showToast(
+          (res && res.error) || 'Gagal mengaktifkan paket pengguna.',
+          'error'
+        );
+        return;
+      }
+
+      const activatedTier = res.plan_tier || tx.plan;
+      setPendingTransactions((prev) =>
+        prev.filter((item) => (item.id || item.order_id) !== txKey)
+      );
+      setProfilesList((prev) =>
+        prev.map((prof) =>
+          String(prof.id) === String(tx.user_id)
+            ? { ...prof, plan_tier: activatedTier }
+            : prof
+        )
+      );
+
+      if (user && String(tx.user_id) === String(user.id) && refreshUserProfile) {
+        await refreshUserProfile().catch(() => {});
+      }
+
+      const planMeta = getPlanMetadata(activatedTier);
+      showToast(
+        `Paket "${planMeta.name}" untuk ${tx.user_email || tx.sender_name} berhasil diaktifkan!`
+      );
+    } finally {
+      setProcessingTxId(null);
+    }
+  };
+
+  const handleRejectTransaction = async (tx) => {
+    if (!tx || processingTxId) return;
+    const txKey = tx.id || tx.order_id;
+    setProcessingTxId(txKey);
+
+    try {
+      const res = await rejectUpgradeTransaction(tx);
+      if (!res || !res.ok) {
+        showToast(
+          (res && res.error) || 'Gagal menolak permintaan upgrade.',
+          'error'
+        );
+        return;
+      }
+
+      setPendingTransactions((prev) =>
+        prev.filter((item) => (item.id || item.order_id) !== txKey)
+      );
+      showToast(
+        `Permintaan upgrade dari ${tx.user_email || tx.sender_name} telah ditolak.`
+      );
+    } finally {
+      setProcessingTxId(null);
+    }
+  };
+
+  const renderPendingTransactionRow = (tx) => {
+    const txKey = tx.id || tx.order_id;
+    const isProcessingThis = processingTxId === txKey;
+    const planMeta = getPlanMetadata(tx.plan);
+    const matchedProfile = profilesList.find(
+      (p) => String(p.id) === String(tx.user_id)
+    );
+
+    return (
+      React.createElement("article", {key: txKey, className: "bg-white border-2 border-[#DBEAFE] rounded-[24px] p-4 sm:p-5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4"}, React.createElement("div", {className: "space-y-2 min-w-0 flex-1"}, React.createElement("div", {className: "flex flex-wrap items-center gap-2"}, React.createElement("span", {className: "px-2.5 py-0.5 rounded-full bg-[#FFF200] border border-[#FF4817] text-[#1E293B] text-xs font-extrabold uppercase"}, "MENUNGGU VERIFIKASI"), React.createElement("span", {className: `px-3 py-0.5 rounded-full text-xs font-extrabold ${planMeta.badgeClass}`}, planMeta.name, " (", tx.plan, ")"), React.createElement("span", {className: "px-3 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] font-heading font-extrabold text-xs sm:text-sm"}, formatRupiahNominal(tx.amount))), React.createElement("div", {className: "grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs sm:text-sm text-[#1E293B]"}, React.createElement("p", {className: "font-bold truncate flex items-center gap-1.5"}, React.createElement(Mail, {className: "w-3.5 h-3.5 text-[#1574FF] shrink-0"}), React.createElement("span", null, "Email:", ' ', React.createElement("strong", {className: "text-[#1574FF]"}, tx.user_email || '-'), matchedProfile ? ` (${matchedProfile.full_name})` : '')), React.createElement("p", {className: "font-bold truncate flex items-center gap-1.5"}, React.createElement(User, {className: "w-3.5 h-3.5 text-[#FF4817] shrink-0"}), React.createElement("span", null, "Pengirim / Catatan:", ' ', React.createElement("strong", {className: "text-[#1E293B]"}, tx.sender_name || '-')))), React.createElement("p", {className: "text-xs font-semibold text-[#64748B] flex items-center gap-1.5"}, React.createElement(Clock, {className: "w-3.5 h-3.5 shrink-0"}), React.createElement("span", null, "Waktu pengajuan: ", formatDateTimeId(tx.created_at)))), React.createElement("div", {className: "flex flex-wrap items-center gap-2.5 shrink-0"}, React.createElement("button", {type: "button", disabled: Boolean(processingTxId), onClick: () => handleApproveTransaction(tx), className: "min-h-[42px] px-4 py-2 rounded-full bg-[#00D614] hover:bg-[#00B811] disabled:opacity-60 text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-colors cursor-pointer"}, isProcessingThis ? (
+              React.createElement(RefreshCw, {className: "w-4 h-4 animate-spin"})
+            ) : (
+              React.createElement(CheckCircle2, {className: "w-4 h-4"})
+            ), React.createElement("span", null, "Aktifkan Paket")), React.createElement("button", {type: "button", disabled: Boolean(processingTxId), onClick: () => handleRejectTransaction(tx), className: "min-h-[42px] px-4 py-2 rounded-full bg-[#FEE2E2] hover:bg-[#FECACA] disabled:opacity-60 border border-[#FCA5A5] text-[#B91C1C] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"}, React.createElement(XCircle, {className: "w-4 h-4"}), React.createElement("span", null, "Tolak"))))
+    );
+  };
+
   const tabs = [
     {
       id: 'ringkasan',
       label: 'Ringkasan',
       badge: null,
       icon: Sparkles,
+    },
+    {
+      id: 'pembayaran',
+      label: 'Permintaan Upgrade',
+      badge: pendingTransactions.length,
+      icon: Crown,
     },
     {
       id: 'cerita',
@@ -15850,7 +16134,9 @@ function AdminDashboardPage() {
                 ))
             );
           })), activeTab === 'ringkasan' && (
-          React.createElement("section", {"aria-label": "Ringkasan Statistik Bukuna", className: "space-y-6"}, React.createElement("div", {className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"}, React.createElement("div", {className: "bg-white border-2 border-[#DBEAFE] rounded-[28px] p-5 shadow-lg flex flex-col justify-between"}, React.createElement("div", {className: "flex items-center justify-between gap-2 mb-3"}, React.createElement("span", {className: "sub-chip px-3 py-1 rounded-full bg-[#FF4817] text-white"}, "Koleksi Cerita"), React.createElement("div", {className: "w-11 h-11 rounded-2xl bg-[#FFEDD5] text-[#FF4817] flex items-center justify-center shadow-sm"}, React.createElement(BookOpen, {className: "w-6 h-6"}))), React.createElement("div", null, React.createElement("div", {className: "font-heading font-extrabold text-4xl text-[#1574FF]"}, overviewStats.totalStories), React.createElement("p", {className: "sub-label text-[#475569] mt-1"}, "Buku cerita aktif di katalog utama")), React.createElement("button", {type: "button", onClick: () => setActiveTab('cerita'), className: "mt-4 text-xs font-extrabold text-[#1574FF] hover:underline text-left cursor-pointer"}, "Kelola Koleksi Cerita →")), React.createElement("div", {className: "bg-white border-2 border-[#DBEAFE] rounded-[28px] p-5 shadow-lg flex flex-col justify-between"}, React.createElement("div", {className: "flex items-center justify-between gap-2 mb-3"}, React.createElement("span", {className: "sub-chip px-3 py-1 rounded-full bg-[#1574FF] text-white"}, "Pengguna"), React.createElement("div", {className: "w-11 h-11 rounded-2xl bg-[#DBEAFE] text-[#1574FF] flex items-center justify-center shadow-sm"}, React.createElement(User, {className: "w-6 h-6"}))), React.createElement("div", null, React.createElement("div", {className: "font-heading font-extrabold text-4xl text-[#1574FF]"}, overviewStats.totalUsers), React.createElement("p", {className: "sub-label text-[#475569] mt-1"}, "Akun Guru, Orang Tua &amp; Admin")), React.createElement("button", {type: "button", onClick: () => setActiveTab('pengguna'), className: "mt-4 text-xs font-extrabold text-[#1574FF] hover:underline text-left cursor-pointer"}, "Lihat Daftar Pengguna →")), React.createElement("div", {className: "bg-white border-2 border-[#DBEAFE] rounded-[28px] p-5 shadow-lg flex flex-col justify-between"}, React.createElement("div", {className: "flex items-center justify-between gap-2 mb-3"}, React.createElement("span", {className: "sub-chip px-3 py-1 rounded-full bg-[#00D614] text-white"}, "Diskusi &amp; Ulasan"), React.createElement("div", {className: "w-11 h-11 rounded-2xl bg-[#DCFCE7] text-[#059669] flex items-center justify-center shadow-sm"}, React.createElement(ShieldCheck, {className: "w-6 h-6"}))), React.createElement("div", null, React.createElement("div", {className: "font-heading font-extrabold text-4xl text-[#1574FF]"}, overviewStats.totalCommentsAndReplies), React.createElement("p", {className: "sub-label text-[#475569] mt-1"}, "Ulasan &amp; balasan orang tua masuk")), React.createElement("button", {type: "button", onClick: () => setActiveTab('moderasi'), className: "mt-4 text-xs font-extrabold text-[#1574FF] hover:underline text-left cursor-pointer"}, "Moderasi Komentar →")), React.createElement("div", {className: "bg-white border-2 border-[#FCE7F3] rounded-[28px] p-5 shadow-lg flex flex-col justify-between"}, React.createElement("div", {className: "flex items-center justify-between gap-2 mb-3"}, React.createElement("span", {className: "sub-chip px-3 py-1 rounded-full bg-[#FF40E9] text-white"}, "Rating Bintang"), React.createElement("div", {className: "w-11 h-11 rounded-2xl bg-[#FFF200] text-[#1E293B] flex items-center justify-center shadow-sm"}, React.createElement(Star, {className: "w-6 h-6 fill-[#FF4817] text-[#FF4817]"}))), React.createElement("div", null, React.createElement("div", {className: "font-heading font-extrabold text-4xl text-[#1574FF] flex items-baseline gap-1.5"}, React.createElement("span", null, overviewStats.avgRating), React.createElement("span", {className: "text-base text-[#64748B]"}, "/ 5.0")), React.createElement("p", {className: "sub-label text-[#475569] mt-1"}, "Dari ", overviewStats.topLevelReviewsCount, " ulasan utama cerita")), React.createElement("span", {className: "mt-4 text-xs font-extrabold text-[#059669]"}, "★ Kepuasan Pendamping Anak"))), React.createElement("div", {className: "grid grid-cols-1 lg:grid-cols-12 gap-6"}, React.createElement("div", {className: "lg:col-span-6 bg-white border-2 border-[#DBEAFE] rounded-[30px] p-5 sm:p-6 shadow-lg"}, React.createElement("div", {className: "flex items-center justify-between gap-2 mb-4"}, React.createElement("h2", {className: "font-heading font-extrabold text-xl text-[#1574FF]"}, "📚 Koleksi Cerita Aktif"), React.createElement("button", {type: "button", onClick: () => setActiveTab('cerita'), className: "sub-chip px-3 py-1 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] font-extrabold cursor-pointer"}, "Kelola Semua")), React.createElement("div", {className: "space-y-3"}, (catalogStories || []).slice(0, 4).map((story) => (
+          React.createElement("section", {"aria-label": "Ringkasan Statistik Bukuna", className: "space-y-6"}, pendingTransactions.length > 0 && (
+              React.createElement("div", {className: "bg-[#FEFCE8] border-2 border-[#FF4817] rounded-[30px] p-5 sm:p-6 shadow-lg space-y-4"}, React.createElement("div", {className: "flex flex-col sm:flex-row sm:items-center justify-between gap-2"}, React.createElement("div", null, React.createElement("h2", {className: "font-heading font-extrabold text-lg sm:text-xl text-[#1E293B] flex items-center gap-2"}, React.createElement(Crown, {className: "w-5 h-5 text-[#FF4817]"}), React.createElement("span", null, "Permintaan Upgrade Paket Menunggu Verifikasi (", pendingTransactions.length, ")")), React.createElement("p", {className: "sub-help text-[#475569] mt-0.5"}, "Periksa nama pengirim pembayaran QRIS di bawah ini, lalu klik ", React.createElement("strong", null, "Aktifkan Paket"), " atau ", React.createElement("strong", null, "Tolak"), ".")), React.createElement("button", {type: "button", onClick: () => setActiveTab('pembayaran'), className: "sub-chip px-3.5 py-1.5 rounded-full bg-[#1574FF] text-white font-extrabold self-start sm:self-auto cursor-pointer"}, "Buka Tab Permintaan Upgrade →")), React.createElement("div", {className: "space-y-3"}, pendingTransactions.map((tx) => renderPendingTransactionRow(tx))))
+            ), React.createElement("div", {className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"}, React.createElement("div", {className: "bg-white border-2 border-[#DBEAFE] rounded-[28px] p-5 shadow-lg flex flex-col justify-between"}, React.createElement("div", {className: "flex items-center justify-between gap-2 mb-3"}, React.createElement("span", {className: "sub-chip px-3 py-1 rounded-full bg-[#FF4817] text-white"}, "Koleksi Cerita"), React.createElement("div", {className: "w-11 h-11 rounded-2xl bg-[#FFEDD5] text-[#FF4817] flex items-center justify-center shadow-sm"}, React.createElement(BookOpen, {className: "w-6 h-6"}))), React.createElement("div", null, React.createElement("div", {className: "font-heading font-extrabold text-4xl text-[#1574FF]"}, overviewStats.totalStories), React.createElement("p", {className: "sub-label text-[#475569] mt-1"}, "Buku cerita aktif di katalog utama")), React.createElement("button", {type: "button", onClick: () => setActiveTab('cerita'), className: "mt-4 text-xs font-extrabold text-[#1574FF] hover:underline text-left cursor-pointer"}, "Kelola Koleksi Cerita →")), React.createElement("div", {className: "bg-white border-2 border-[#DBEAFE] rounded-[28px] p-5 shadow-lg flex flex-col justify-between"}, React.createElement("div", {className: "flex items-center justify-between gap-2 mb-3"}, React.createElement("span", {className: "sub-chip px-3 py-1 rounded-full bg-[#1574FF] text-white"}, "Pengguna"), React.createElement("div", {className: "w-11 h-11 rounded-2xl bg-[#DBEAFE] text-[#1574FF] flex items-center justify-center shadow-sm"}, React.createElement(User, {className: "w-6 h-6"}))), React.createElement("div", null, React.createElement("div", {className: "font-heading font-extrabold text-4xl text-[#1574FF]"}, overviewStats.totalUsers), React.createElement("p", {className: "sub-label text-[#475569] mt-1"}, "Akun Guru, Orang Tua &amp; Admin")), React.createElement("button", {type: "button", onClick: () => setActiveTab('pengguna'), className: "mt-4 text-xs font-extrabold text-[#1574FF] hover:underline text-left cursor-pointer"}, "Lihat Daftar Pengguna →")), React.createElement("div", {className: "bg-white border-2 border-[#DBEAFE] rounded-[28px] p-5 shadow-lg flex flex-col justify-between"}, React.createElement("div", {className: "flex items-center justify-between gap-2 mb-3"}, React.createElement("span", {className: "sub-chip px-3 py-1 rounded-full bg-[#00D614] text-white"}, "Diskusi &amp; Ulasan"), React.createElement("div", {className: "w-11 h-11 rounded-2xl bg-[#DCFCE7] text-[#059669] flex items-center justify-center shadow-sm"}, React.createElement(ShieldCheck, {className: "w-6 h-6"}))), React.createElement("div", null, React.createElement("div", {className: "font-heading font-extrabold text-4xl text-[#1574FF]"}, overviewStats.totalCommentsAndReplies), React.createElement("p", {className: "sub-label text-[#475569] mt-1"}, "Ulasan &amp; balasan orang tua masuk")), React.createElement("button", {type: "button", onClick: () => setActiveTab('moderasi'), className: "mt-4 text-xs font-extrabold text-[#1574FF] hover:underline text-left cursor-pointer"}, "Moderasi Komentar →")), React.createElement("div", {className: "bg-white border-2 border-[#FCE7F3] rounded-[28px] p-5 shadow-lg flex flex-col justify-between"}, React.createElement("div", {className: "flex items-center justify-between gap-2 mb-3"}, React.createElement("span", {className: "sub-chip px-3 py-1 rounded-full bg-[#FF40E9] text-white"}, "Rating Bintang"), React.createElement("div", {className: "w-11 h-11 rounded-2xl bg-[#FFF200] text-[#1E293B] flex items-center justify-center shadow-sm"}, React.createElement(Star, {className: "w-6 h-6 fill-[#FF4817] text-[#FF4817]"}))), React.createElement("div", null, React.createElement("div", {className: "font-heading font-extrabold text-4xl text-[#1574FF] flex items-baseline gap-1.5"}, React.createElement("span", null, overviewStats.avgRating), React.createElement("span", {className: "text-base text-[#64748B]"}, "/ 5.0")), React.createElement("p", {className: "sub-label text-[#475569] mt-1"}, "Dari ", overviewStats.topLevelReviewsCount, " ulasan utama cerita")), React.createElement("span", {className: "mt-4 text-xs font-extrabold text-[#059669]"}, "★ Kepuasan Pendamping Anak"))), React.createElement("div", {className: "grid grid-cols-1 lg:grid-cols-12 gap-6"}, React.createElement("div", {className: "lg:col-span-6 bg-white border-2 border-[#DBEAFE] rounded-[30px] p-5 sm:p-6 shadow-lg"}, React.createElement("div", {className: "flex items-center justify-between gap-2 mb-4"}, React.createElement("h2", {className: "font-heading font-extrabold text-xl text-[#1574FF]"}, "📚 Koleksi Cerita Aktif"), React.createElement("button", {type: "button", onClick: () => setActiveTab('cerita'), className: "sub-chip px-3 py-1 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] font-extrabold cursor-pointer"}, "Kelola Semua")), React.createElement("div", {className: "space-y-3"}, (catalogStories || []).slice(0, 4).map((story) => (
                     React.createElement("div", {key: story.id, className: "bg-[#F8FAFC] border border-[#DBEAFE] rounded-2xl p-3 flex items-center justify-between gap-3"}, React.createElement("div", {className: "flex items-center gap-3 min-w-0"}, React.createElement("div", {className: "w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-[#DBEAFE] bg-[#E0F2FE]"}, React.createElement(StoryIllustration, {variant: story.cover, title: story.judul, showCoverTitle: false, sizeVariant: "sm"})), React.createElement("div", {className: "min-w-0"}, React.createElement("h3", {className: "font-heading font-extrabold text-sm sm:text-base text-[#1E293B] truncate"}, story.judul), React.createElement("p", {className: "sub-help text-[#475569]"}, story.kategori, " • ", story.usia, " • ", story.pages?.length || 1, " Hal."))), React.createElement("button", {type: "button", onClick: () => handleOpenEditStory(story), className: "min-h-[36px] px-3 py-1 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-bold text-xs inline-flex items-center gap-1 shrink-0 cursor-pointer"}, React.createElement(Edit3, {className: "w-3.5 h-3.5"}), React.createElement("span", null, "Edit")))
                   )))), React.createElement("div", {className: "lg:col-span-6 bg-white border-2 border-[#DBEAFE] rounded-[30px] p-5 sm:p-6 shadow-lg"}, React.createElement("div", {className: "flex items-center justify-between gap-2 mb-4"}, React.createElement("h2", {className: "font-heading font-extrabold text-xl text-[#1574FF]"}, "💬 Ulasan &amp; Balasan Terbaru"), React.createElement("button", {type: "button", onClick: () => setActiveTab('moderasi'), className: "sub-chip px-3 py-1 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] font-extrabold cursor-pointer"}, "Moderasi Semua")), commentsList.length > 0 ? (
                   React.createElement("div", {className: "space-y-3"}, commentsList.slice(0, 4).map((cmt) => (
@@ -15923,6 +16209,14 @@ function AdminDashboardPage() {
                 }))
             ) : (
               React.createElement("div", {className: "bg-white border-2 border-[#DBEAFE] rounded-[30px] p-10 text-center shadow-md"}, React.createElement(User, {className: "w-12 h-12 text-[#1574FF] mx-auto mb-2"}), React.createElement("h3", {className: "font-heading font-extrabold text-xl text-[#1E293B]"}, "Belum Ada Pengguna Terdaftar"))
+            ))
+        ), activeTab === 'pembayaran' && (
+          React.createElement("section", {"aria-label": "Permintaan Upgrade Bukuna Premium", className: "space-y-5"}, React.createElement("div", {className: "bg-white border-2 border-[#DBEAFE] rounded-[28px] p-5 sm:p-6 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3"}, React.createElement("div", null, React.createElement("h2", {className: "font-heading font-extrabold text-xl sm:text-2xl text-[#1574FF]"}, "Permintaan Upgrade Bukuna Premium (", pendingTransactions.length, " Menunggu)"), React.createElement("p", {className: "sub-section text-[#475569] mt-0.5"}, "Daftar konfirmasi pembayaran Simulasi QRIS berstatus", ' ', React.createElement("code", {className: "text-[#FF4817] font-bold"}, "PENDING"), " dari tabel", ' ', React.createElement("code", {className: "text-[#FF4817] font-bold"}, "public.transactions"), "."))), initialLoading && pendingTransactions.length === 0 ? (
+              React.createElement("div", {className: "py-12 text-center bg-white rounded-[30px] border-2 border-[#DBEAFE] shadow-md"}, React.createElement(Sparkles, {className: "w-10 h-10 text-[#1574FF] mx-auto mb-2"}), React.createElement("p", {className: "font-heading font-bold text-lg text-[#1E293B]"}, "Memuat daftar permintaan upgrade dari Supabase..."))
+            ) : pendingTransactions.length > 0 ? (
+              React.createElement("div", {className: "space-y-3.5"}, pendingTransactions.map((tx) => renderPendingTransactionRow(tx)))
+            ) : (
+              React.createElement("div", {className: "bg-white border-2 border-[#DBEAFE] rounded-[30px] p-10 text-center shadow-md"}, React.createElement(CheckCircle2, {className: "w-12 h-12 text-[#00D614] mx-auto mb-2"}), React.createElement("h3", {className: "font-heading font-extrabold text-xl text-[#1E293B]"}, "Tidak Ada Permintaan Upgrade yang Menunggu"), React.createElement("p", {className: "sub-section text-[#475569] mt-1"}, "Seluruh pengajuan pembayaran QRIS Bukuna Premium yang berstatus PENDING akan muncul di sini."))
             ))
         )), storyModalOpen && (
         React.createElement("div", {role: "dialog", "aria-modal": "true", "aria-labelledby": "modal-story-title", className: "fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"}, React.createElement("div", {className: "w-full max-w-3xl bg-white border-4 border-[#1574FF] rounded-[32px] p-5 sm:p-7 shadow-2xl my-8 max-h-[90vh] overflow-y-auto text-[#1E293B]"}, React.createElement("div", {className: "flex items-center justify-between gap-3 pb-4 border-b border-slate-200"}, React.createElement("div", null, React.createElement("span", {className: "sub-chip px-3 py-0.5 rounded-full bg-[#FF4817] text-white"}, isEditingStory ? 'Mode Edit Cerita' : 'Koleksi Cerita Baru'), React.createElement("h2", {id: "modal-story-title", className: "font-heading font-extrabold text-2xl text-[#1574FF] mt-1"}, isEditingStory ? 'Edit Cerita Koleksi' : 'Tambah Cerita Baru')), React.createElement("button", {type: "button", onClick: () => setStoryModalOpen(false), "aria-label": "Tutup form cerita", className: "w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-[#1E293B] flex items-center justify-center cursor-pointer"}, React.createElement(X, {className: "w-5 h-5"}))), storyFormError && (

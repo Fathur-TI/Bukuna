@@ -11,6 +11,10 @@ import {
   upsertStoryWithSchemaFallback,
 } from './storyStorage';
 import { normalizePlanTier, PLAN_TIERS } from '../utils/planTier';
+import {
+  readDemoTransactions,
+  writeDemoTransactions,
+} from './paymentService';
 
 /**
  * Layanan Dashboard Admin & Katalog Cerita Supabase (/src/services/adminService.js)
@@ -784,6 +788,245 @@ export async function updateUserPlanTier(userId, nextPlanTier) {
       error:
         (err && err.message) ||
         'Terjadi kendala jaringan atau izin database saat memperbarui paket pengguna.',
+    };
+  }
+}
+
+/**
+ * 8. AMBIL DAFTAR PERMINTAAN UPGRADE BERSTATUS `'PENDING'` DARI `public.transactions`
+ */
+export async function fetchPendingTransactionsForAdmin() {
+  if (isAuthInDemoMode() || !isSupabaseConfigured || !supabase) {
+    const demoList = readDemoTransactions().filter(
+      (item) => String(item?.status || '').toUpperCase() === 'PENDING'
+    );
+    return {
+      ok: true,
+      transactions: demoList.map((row) => ({
+        id: String(row.id || row.order_id || `tx-${Date.now()}`),
+        order_id: row.order_id || '',
+        user_id: String(row.user_id || ''),
+        user_email: row.user_email || '-',
+        plan: normalizePlanTier(row.plan || row.plan_tier),
+        amount: Number(row.amount) || 0,
+        sender_name: row.sender_name || '-',
+        status: 'PENDING',
+        created_at: row.created_at || new Date().toISOString(),
+      })),
+    };
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select('*')
+      .eq('status', 'PENDING')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      return {
+        ok: false,
+        transactions: [],
+        error:
+          error.message ||
+          'Gagal memuat daftar permintaan upgrade dari tabel transactions.',
+      };
+    }
+
+    const formatted = (Array.isArray(data) ? data : []).map((row) => ({
+      id: row.id ? String(row.id) : '',
+      order_id: row.order_id ? String(row.order_id) : '',
+      user_id: row.user_id ? String(row.user_id) : '',
+      user_email: row.user_email || '',
+      plan: normalizePlanTier(row.plan || row.plan_tier),
+      amount: Number(row.amount) || 0,
+      sender_name: row.sender_name || '-',
+      status: String(row.status || 'PENDING').toUpperCase(),
+      created_at: row.created_at || new Date().toISOString(),
+    }));
+
+    return { ok: true, transactions: formatted };
+  } catch (err) {
+    return {
+      ok: false,
+      transactions: [],
+      error:
+        (err && err.message) ||
+        'Terjadi kendala saat memuat daftar permintaan upgrade.',
+    };
+  }
+}
+
+/**
+ * 9. SETUJUI & AKTIFKAN PAKET DARI TRANSAKSI QRIS (`status = 'APPROVED'` + update `profiles.plan_tier`)
+ */
+export async function approveUpgradeTransaction(transaction) {
+  if (!transaction || (!transaction.id && !transaction.order_id)) {
+    return { ok: false, error: 'Data transaksi tidak valid.' };
+  }
+
+  const targetPlan = normalizePlanTier(
+    transaction.plan || transaction.plan_tier
+  );
+  if (
+    targetPlan !== PLAN_TIERS.PREMIUM_GENERAL &&
+    targetPlan !== PLAN_TIERS.PREMIUM_GURU
+  ) {
+    return {
+      ok: false,
+      error: 'Jenis paket pada transaksi tidak valid untuk diaktifkan.',
+    };
+  }
+
+  if (!transaction.user_id) {
+    return {
+      ok: false,
+      error: 'ID pengguna pada transaksi tidak ditemukan.',
+    };
+  }
+
+  if (isAuthInDemoMode() || !isSupabaseConfigured || !supabase) {
+    const updated = readDemoTransactions().map((item) =>
+      item.id === transaction.id ||
+      (transaction.order_id && item.order_id === transaction.order_id)
+        ? {
+            ...item,
+            status: 'APPROVED',
+            paid_at: new Date().toISOString(),
+          }
+        : item
+    );
+    writeDemoTransactions(updated);
+    return {
+      ok: true,
+      plan_tier: targetPlan,
+      user_id: String(transaction.user_id),
+    };
+  }
+
+  try {
+    // 1. Aktifkan paket (`plan_tier`) pengguna terlebih dahulu pada tabel `public.profiles`
+    const profileRes = await updateUserPlanTier(transaction.user_id, targetPlan);
+    if (!profileRes || !profileRes.ok) {
+      return {
+        ok: false,
+        error:
+          (profileRes && profileRes.error) ||
+          'Gagal mengaktifkan paket pengguna pada tabel profiles.',
+      };
+    }
+
+    // 2. Ubah status transaksi pada `public.transactions` menjadi `'APPROVED'`
+    const matchColumn = transaction.id ? 'id' : 'order_id';
+    const matchValue = transaction.id || transaction.order_id;
+
+    let { data: txData, error: txErr } = await supabase
+      .from('transactions')
+      .update({
+        status: 'APPROVED',
+        paid_at: new Date().toISOString(),
+      })
+      .eq(matchColumn, matchValue)
+      .select('*')
+      .maybeSingle();
+
+    // Fallback jika tabel transactions belum memiliki kolom opsional `paid_at`
+    if (txErr && String(txErr.message || '').includes('paid_at')) {
+      const retry = await supabase
+        .from('transactions')
+        .update({ status: 'APPROVED' })
+        .eq(matchColumn, matchValue)
+        .select('*')
+        .maybeSingle();
+      txData = retry.data;
+      txErr = retry.error;
+    }
+
+    if (txErr) {
+      return {
+        ok: false,
+        error: `Paket pengguna telah diupdate, namun status transaksi gagal diubah menjadi APPROVED: ${txErr.message}. Pastikan constraint & RLS terbaru pada supabase/schema.sql sudah dijalankan.`,
+      };
+    }
+
+    if (!txData) {
+      return {
+        ok: false,
+        error:
+          'Kebijakan RLS pada tabel transactions menolak perubahan status menjadi APPROVED. Jalankan bagian BAGIAN 7 pada supabase/schema.sql.',
+      };
+    }
+
+    return {
+      ok: true,
+      plan_tier: targetPlan,
+      user_id: String(transaction.user_id),
+      transaction: txData,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        (err && err.message) ||
+        'Terjadi kendala saat menyetujui transaksi upgrade.',
+    };
+  }
+}
+
+/**
+ * 10. TOLAK PERMINTAAN UPGRADE TRANSAKSI QRIS (`status = 'REJECTED'`)
+ */
+export async function rejectUpgradeTransaction(transaction) {
+  if (!transaction || (!transaction.id && !transaction.order_id)) {
+    return { ok: false, error: 'Data transaksi tidak valid.' };
+  }
+
+  if (isAuthInDemoMode() || !isSupabaseConfigured || !supabase) {
+    const updated = readDemoTransactions().map((item) =>
+      item.id === transaction.id ||
+      (transaction.order_id && item.order_id === transaction.order_id)
+        ? { ...item, status: 'REJECTED' }
+        : item
+    );
+    writeDemoTransactions(updated);
+    return { ok: true };
+  }
+
+  try {
+    const matchColumn = transaction.id ? 'id' : 'order_id';
+    const matchValue = transaction.id || transaction.order_id;
+
+    const { data, error } = await supabase
+      .from('transactions')
+      .update({ status: 'REJECTED' })
+      .eq(matchColumn, matchValue)
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      return {
+        ok: false,
+        error:
+          error.message ||
+          'Gagal menolak permintaan upgrade. Pastikan constraint & RLS terbaru pada supabase/schema.sql sudah dijalankan.',
+      };
+    }
+
+    if (!data) {
+      return {
+        ok: false,
+        error:
+          'Kebijakan RLS pada tabel transactions menolak perubahan status menjadi REJECTED. Jalankan bagian BAGIAN 7 pada supabase/schema.sql.',
+      };
+    }
+
+    return { ok: true, transaction: data };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        (err && err.message) ||
+        'Terjadi kendala saat menolak permintaan upgrade.',
     };
   }
 }
