@@ -65,6 +65,7 @@ export default function CreateStory({ editStoryId = null }) {
   const navigate = useNavigate();
   const {
     user,
+    authLoading,
     isDemoMode,
     hasPremiumGeneral,
     userCreatedStoriesCount,
@@ -378,6 +379,45 @@ export default function CreateStory({ editStoryId = null }) {
     { num: 2, label: '2. Halaman Cerita' },
     { num: 3, label: '3. Pratinjau, Kuis & Simpan' },
   ];
+
+  if (!authLoading && !user) {
+    return (
+      <div className="bukuna-doodle-bg min-h-screen flex flex-col items-center justify-center px-4 py-10">
+        <div className="bg-white border-2 border-[#DBEAFE] rounded-[32px] p-8 sm:p-10 text-center max-w-md w-full shadow-xl">
+          <Logo size="auth" className="mx-auto mb-4" />
+          <h1 className="font-heading text-2xl font-extrabold text-[#1574FF]">
+            Yuk Masuk Dulu untuk Membuat Cerita!
+          </h1>
+          <p className="sub-section mt-2 text-[#475569]">
+            Fitur Buat Cerita Sendiri membutuhkan akun Bukuna agar draf dan cerita terbitmu tersimpan aman.
+          </p>
+          <div className="mt-6 flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/masuk')}
+              className="w-full min-h-[48px] py-2.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-base shadow-lg cursor-pointer"
+            >
+              Masuk Akun
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/daftar')}
+              className="w-full min-h-[48px] py-2.5 px-6 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-extrabold text-base shadow-lg cursor-pointer"
+            >
+              Daftar Akun Gratis
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/beranda')}
+              className="w-full min-h-[44px] py-2 px-5 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] font-heading font-bold text-sm cursor-pointer"
+            >
+              Kembali ke Beranda
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bukuna-doodle-bg min-h-screen flex flex-col pb-24 lg:pb-12">

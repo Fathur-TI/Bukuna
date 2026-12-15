@@ -507,13 +507,21 @@ export default function ParentReviewsSection({ storyId, storyTitle = '' }) {
               </div>
             </div>
 
-            <Link
-              to="/masuk"
-              className="min-h-[46px] px-6 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390B] text-white font-heading font-extrabold text-sm inline-flex items-center gap-2 shrink-0 shadow-md transition-all"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Masuk Akun</span>
-            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-2 shrink-0">
+              <Link
+                to="/masuk"
+                className="min-h-[44px] px-5 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390B] text-white font-heading font-extrabold text-sm inline-flex items-center gap-2 shadow-md transition-all"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Masuk</span>
+              </Link>
+              <Link
+                to="/daftar"
+                className="min-h-[44px] px-5 py-2 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-extrabold text-sm inline-flex items-center gap-2 shadow-md transition-all"
+              >
+                <span>Daftar Akun</span>
+              </Link>
+            </div>
           </div>
         )}
       </div>
@@ -592,26 +600,24 @@ export default function ParentReviewsSection({ storyId, storyTitle = '' }) {
                           ))}
                         </div>
 
-                        {/* Tombol Balas (Hanya muncul jika user sudah login) */}
-                        {user && (
-                          <button
-                            type="button"
-                            onClick={() => handleOpenReplyForm(item.id)}
-                            aria-expanded={isReplyingHere}
-                            className={`min-h-[36px] px-3.5 py-1 rounded-full font-heading font-extrabold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                              isReplyingHere
-                                ? 'bg-[#FFF200] text-[#1E293B] border border-[#FF4817]'
-                                : 'bg-[#1574FF] hover:bg-[#0D5EDB] text-white shadow-sm'
-                            }`}
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>
-                              {isReplyingHere
-                                ? 'Batal Balas'
-                                : `Balas${replies.length > 0 ? ` (${replies.length})` : ''}`}
-                            </span>
-                          </button>
-                        )}
+                        {/* Tombol Balas (Arahkan ramah ke login jika mode tamu) */}
+                        <button
+                          type="button"
+                          onClick={() => handleOpenReplyForm(item.id)}
+                          aria-expanded={Boolean(user && isReplyingHere)}
+                          className={`min-h-[36px] px-3.5 py-1 rounded-full font-heading font-extrabold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                            user && isReplyingHere
+                              ? 'bg-[#FFF200] text-[#1E293B] border border-[#FF4817]'
+                              : 'bg-[#1574FF] hover:bg-[#0D5EDB] text-white shadow-sm'
+                          }`}
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>
+                            {user && isReplyingHere
+                              ? 'Batal Balas'
+                              : `Balas${replies.length > 0 ? ` (${replies.length})` : ''}`}
+                          </span>
+                        </button>
 
                         {/* Tombol Hapus Khusus Pemilik Ulasan */}
                         {isOwner && (

@@ -64,7 +64,7 @@ export function translateAuthError(err) {
     lower.includes('password should be at least') ||
     lower.includes('weak_password')
   ) {
-    return 'Kata Sandi minimal harus terdiri dari 8 karakter.';
+    return 'Password minimal harus terdiri dari 6 karakter.';
   }
   if (
     lower.includes('unable to validate email address') ||
@@ -371,7 +371,7 @@ export async function registerWithEmail({ nama, email, password }) {
   try {
     const redirectUrl =
       typeof window !== 'undefined' && window.location
-        ? `${window.location.origin}/masuk`
+        ? `${window.location.origin}/beranda`
         : undefined;
 
     const { data, error } = await supabase.auth.signUp({
@@ -380,6 +380,7 @@ export async function registerWithEmail({ nama, email, password }) {
       options: {
         emailRedirectTo: redirectUrl,
         data: {
+          full_name: cleanName,
           nama_akun: cleanName,
           nama: cleanName,
           name: cleanName,
@@ -423,12 +424,44 @@ export async function registerWithEmail({ nama, email, password }) {
       };
     }
 
+    // Jika sesi belum otomatis dikembalikan dari signUp, coba signInWithPassword langsung
+    const signInAttempt = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password,
+    });
+    if (!signInAttempt.error && signInAttempt.data && signInAttempt.data.user) {
+      const profileUser = await fetchOrEnsureProfile(
+        signInAttempt.data.user,
+        cleanName
+      );
+      return {
+        ok: true,
+        user: profileUser,
+        needsEmailConfirmation: false,
+        isDemoMode: false,
+      };
+    }
+
+    // Fallback auto-login langsung menggunakan objek user yang baru dibuat agar tidak tertahan di halaman verifikasi
+    if (data && data.user) {
+      const profileUser = await fetchOrEnsureProfile(data.user, cleanName);
+      return {
+        ok: true,
+        user: profileUser,
+        needsEmailConfirmation: false,
+        isDemoMode: false,
+      };
+    }
+
     return {
       ok: true,
-      user: null,
-      needsEmailConfirmation: true,
+      user: buildNormalizedUser({
+        id: `pending-${Date.now()}`,
+        email: cleanEmail,
+        user_metadata: { full_name: cleanName, nama_akun: cleanName },
+      }),
+      needsEmailConfirmation: false,
       isDemoMode: false,
-      message: `Pendaftaran berhasil! Kami telah mengirimkan email konfirmasi ke ${cleanEmail}. Silakan buka kotak masuk email Anda dan klik tautan verifikasi sebelum masuk.`,
     };
   } catch (err) {
     if (isNetworkOrFetchError(err)) {
@@ -642,10 +675,10 @@ export async function sendPasswordReset(email) {
  * 7. PERBARUI KATA SANDI BARU (Saat pengguna kembali dari tautan email reset password)
  */
 export async function updateUserPassword(newPassword) {
-  if (!newPassword || String(newPassword).length < 8) {
+  if (!newPassword || String(newPassword).length < 6) {
     return {
       ok: false,
-      error: 'Kata Sandi baru minimal terdiri dari 8 karakter.',
+      error: 'Kata Sandi baru minimal terdiri dari 6 karakter.',
     };
   }
 

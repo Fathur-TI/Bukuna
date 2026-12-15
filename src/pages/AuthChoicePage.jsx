@@ -1,23 +1,29 @@
 import React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { LogIn, UserPlus, Sparkles } from 'lucide-react';
+import { LogIn, UserPlus, Sparkles, BookOpen } from 'lucide-react';
 import Logo from '../components/Logo';
 import { useBukuna } from '../context/BukunaContext';
 
 /**
- * Halaman 2: Pilih Masuk / Daftar (sesuai File 1 Halaman 1 kiri)
- * Logo bulat di tengah, dua tombol besar: "Masuk" dan "Daftar".
- * Tombol "Masuk Cepat sebagai Akun Demo" HANYA ditampilkan jika berada di Mode Demo.
+ * Halaman 2: Pilih Masuk / Daftar / Jelajahi sebagai Tamu
+ * - Logo resmi di tengah, tombol "Masuk", "Daftar", serta opsi ramah "Masuk sebagai Tamu (Jelajahi Dulu)".
  */
 export default function AuthChoicePage() {
   const navigate = useNavigate();
-  const { loginDemo, isDemoMode } = useBukuna();
+  const { loginDemo, isDemoMode, showToast } = useBukuna();
 
   const handleQuickDemo = () => {
     const res = loginDemo();
     if (res && res.ok) {
       navigate('/beranda');
     }
+  };
+
+  const handleEnterAsGuest = () => {
+    if (showToast) {
+      showToast('Selamat menjelajahi cerita & kuis Bukuna sebagai Tamu!');
+    }
+    navigate('/beranda');
   };
 
   return (
@@ -35,8 +41,8 @@ export default function AuthChoicePage() {
           Platform cerita anak digital yang seru, mendidik, dan aman untuk mendampingi belajar di sekolah maupun di rumah.
         </p>
 
-        {/* Dua Tombol Utama: MASUK & DAFTAR */}
-        <div className="w-full mt-8 flex flex-col gap-4">
+        {/* Tombol Utama: MASUK, DAFTAR & MASUK SEBAGAI TAMU */}
+        <div className="w-full mt-7 flex flex-col gap-3.5">
           <button
             type="button"
             onClick={() => navigate('/masuk')}
@@ -54,6 +60,15 @@ export default function AuthChoicePage() {
             <UserPlus className="w-5 h-5" />
             <span>DAFTAR</span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleEnterAsGuest}
+            className="w-full min-h-[50px] py-3 px-5 rounded-full bg-[#FFF200] hover:bg-[#FEF08A] text-[#1E293B] border-2 border-[#1574FF] font-heading font-extrabold text-sm sm:text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <BookOpen className="w-5 h-5 text-[#1574FF] shrink-0" />
+            <span>Masuk sebagai Tamu (Jelajahi Dulu)</span>
+          </button>
         </div>
 
         {/* Tautan Bawah */}
@@ -70,12 +85,12 @@ export default function AuthChoicePage() {
           )}
 
           <div className="flex items-center justify-center gap-4 text-xs text-[#475569] font-semibold">
-            <Link to="/beranda" className="hover:text-[#1574FF] underline">
-              Lihat Beranda Langsung
-            </Link>
-            <span>•</span>
             <Link to="/tentang" className="hover:text-[#1574FF] underline">
               Tentang Bukuna
+            </Link>
+            <span>•</span>
+            <Link to="/kuis" className="hover:text-[#1574FF] underline">
+              Coba Kuis Anak
             </Link>
           </div>
         </div>

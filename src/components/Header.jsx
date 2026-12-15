@@ -1,21 +1,33 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, MoreVertical, Info, BookOpen, Heart, User, LogOut, Sparkles, ShieldCheck, Crown } from 'lucide-react';
+import {
+  Search,
+  MoreVertical,
+  Info,
+  BookOpen,
+  Heart,
+  User,
+  LogOut,
+  LogIn,
+  Sparkles,
+  ShieldCheck,
+  Crown,
+} from 'lucide-react';
 import Logo from './Logo';
 import { useBukuna } from '../context/BukunaContext';
 import { PLAN_TIERS } from '../utils/planTier';
 
 /**
- * Header BUKUNA sesuai File 1 & File 2:
- * Logo di kiri, ikon Cari (Q) dan menu titik tiga (⋮) di kanan.
- * Menampilkan tombol "Bukuna Premium", badge status paket aktif milik user,
- * serta tombol/link "Dashboard Admin" khusus apabila user yang login memiliki role === 'ADMIN'.
+ * Header BUKUNA:
+ * - Logo di kiri, menu navigasi tengah (desktop), serta tombol "Masuk / Daftar" (jika mode tamu)
+ *   atau pill profil user + status paket aktif (jika sudah login).
  */
 export default function Header({ showSearch = true, showMenu = true }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
   const navigate = useNavigate();
-  const { user, isAdmin, planTier, planShortLabel, logout } = useBukuna();
+  const { user, isAdmin, planTier, planShortLabel, logout, requireAuth } =
+    useBukuna();
 
   const badgeToneClass =
     isAdmin || planTier === PLAN_TIERS.PREMIUM_GURU
@@ -36,8 +48,22 @@ export default function Header({ showSearch = true, showMenu = true }) {
 
   const handleLogout = () => {
     setMenuOpen(false);
-    logout();
-    navigate('/auth');
+    if (user) {
+      logout();
+      navigate('/beranda');
+    } else {
+      navigate('/masuk');
+    }
+  };
+
+  const handleProtectedNavClick = (e, targetPath, featureLabel) => {
+    setMenuOpen(false);
+    if (!user && requireAuth) {
+      e.preventDefault();
+      requireAuth(featureLabel);
+      return;
+    }
+    navigate(targetPath);
   };
 
   return (
@@ -53,7 +79,10 @@ export default function Header({ showSearch = true, showMenu = true }) {
         </Link>
 
         {/* Navigasi Desktop (tampil di layar besar >1024px) */}
-        <nav aria-label="Navigasi Utama Desktop" className="hidden lg:flex items-center lg:gap-1.5 xl:gap-2.5 flex-nowrap whitespace-nowrap">
+        <nav
+          aria-label="Navigasi Utama Desktop"
+          className="hidden lg:flex items-center lg:gap-1.5 xl:gap-2.5 flex-nowrap whitespace-nowrap"
+        >
           <Link
             to="/beranda"
             className="sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"
@@ -68,6 +97,9 @@ export default function Header({ showSearch = true, showMenu = true }) {
           </Link>
           <Link
             to="/favorit"
+            onClick={(e) =>
+              handleProtectedNavClick(e, '/favorit', 'Cerita Favorit')
+            }
             className="sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"
           >
             Cerita Favorit
@@ -87,6 +119,9 @@ export default function Header({ showSearch = true, showMenu = true }) {
           </Link>
           <Link
             to="/paket"
+            onClick={(e) =>
+              handleProtectedNavClick(e, '/paket', 'paket Bukuna Premium')
+            }
             className="sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] shadow-sm transition-colors inline-flex items-center gap-1.5"
           >
             <Crown className="w-4 h-4 text-[#FFF200]" />
@@ -101,28 +136,52 @@ export default function Header({ showSearch = true, showMenu = true }) {
               <span>Dashboard Admin</span>
             </Link>
           )}
-          <Link
-            to="/akun"
-            className="sub-top-nav px-2 xl:px-2.5 py-1 rounded-full text-xs xl:text-sm font-extrabold text-[#1E293B] bg-[#FFF200] whitespace-nowrap hover:bg-[#FEF08A] border-2 border-white shadow-sm transition-colors inline-flex items-center gap-1.5 xl:gap-2"
-          >
-            <span className="truncate max-w-[96px] xl:max-w-[110px]">{user ? (String(user.nama || '').trim().split(/\s+/)[0] || 'Akun') : 'Akun Saya'}</span>
-            {user && (
-              <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${badgeToneClass}`}>
+
+          {user ? (
+            <Link
+              to="/akun"
+              className="sub-top-nav px-2 xl:px-2.5 py-1 rounded-full text-xs xl:text-sm font-extrabold text-[#1E293B] bg-[#FFF200] whitespace-nowrap hover:bg-[#FEF08A] border-2 border-white shadow-sm transition-colors inline-flex items-center gap-1.5 xl:gap-2"
+            >
+              <span className="truncate max-w-[96px] xl:max-w-[110px]">
+                {String(user.nama || '').trim().split(/\s+/)[0] || 'Akun'}
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${badgeToneClass}`}
+              >
                 {planShortLabel}
               </span>
-            )}
-          </Link>
+            </Link>
+          ) : (
+            <Link
+              to="/masuk"
+              className="sub-top-nav px-3 py-1.5 rounded-full text-xs xl:text-sm font-extrabold text-[#1E293B] bg-[#FFF200] whitespace-nowrap hover:bg-[#FEF08A] border-2 border-white shadow-sm transition-colors inline-flex items-center gap-1.5"
+            >
+              <LogIn className="w-4 h-4 text-[#1574FF]" />
+              <span>Masuk / Daftar</span>
+            </Link>
+          )}
         </nav>
 
-        {/* Ikon Kanan: Tombol Paket & Admin (mobile), Cari (Q) & Menu Titik Tiga (⋮) */}
+        {/* Ikon Kanan: Tombol Masuk/Daftar atau Paket (mobile), Cari (Q) & Menu Titik Tiga (⋮) */}
         <div className="flex items-center gap-1.5 sm:gap-2" ref={menuRef}>
-          <Link
-            to="/paket"
-            className="lg:hidden min-h-[38px] px-2.5 py-1.5 rounded-full bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1 shadow-md"
-          >
-            <Crown className="w-3.5 h-3.5 text-[#FFF200]" />
-            <span>{user ? planShortLabel : 'Premium'}</span>
-          </Link>
+          {user ? (
+            <Link
+              to="/paket"
+              className="lg:hidden min-h-[38px] px-2.5 py-1.5 rounded-full bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1 shadow-md whitespace-nowrap"
+            >
+              <Crown className="w-3.5 h-3.5 text-[#FFF200]" />
+              <span>{planShortLabel}</span>
+            </Link>
+          ) : (
+            <Link
+              to="/masuk"
+              className="lg:hidden min-h-[38px] px-3 py-1.5 rounded-full bg-[#FFF200] hover:bg-[#FEF08A] border-2 border-white text-[#1E293B] font-heading font-extrabold text-xs inline-flex items-center gap-1 shadow-md whitespace-nowrap"
+            >
+              <LogIn className="w-3.5 h-3.5 text-[#1574FF]" />
+              <span>Masuk / Daftar</span>
+            </Link>
+          )}
+
           {isAdmin && (
             <Link
               to="/admin"
@@ -137,7 +196,7 @@ export default function Header({ showSearch = true, showMenu = true }) {
               type="button"
               onClick={() => navigate('/pencarian')}
               aria-label="Cari cerita"
-              className="w-11 h-11 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-colors cursor-pointer"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-colors cursor-pointer"
             >
               <Search className="w-6 h-6 stroke-[2.5]" />
             </button>
@@ -150,7 +209,7 @@ export default function Header({ showSearch = true, showMenu = true }) {
                 onClick={() => setMenuOpen((prev) => !prev)}
                 aria-label="Menu lainnya"
                 aria-expanded={menuOpen}
-                className="w-11 h-11 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-colors cursor-pointer"
+                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-colors cursor-pointer"
               >
                 <MoreVertical className="w-6 h-6 stroke-[2.5]" />
               </button>
@@ -163,19 +222,34 @@ export default function Header({ showSearch = true, showMenu = true }) {
                     </p>
                     <div className="flex items-center justify-between gap-2 mt-0.5">
                       <p className="text-sm font-extrabold text-[#1E293B] truncate">
-                        {user ? user.nama : 'Tamu Bukuna'}
+                        {user ? user.nama : 'Mode Tamu (Pengunjung)'}
                       </p>
                       {user && (
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${badgeToneClass}`}>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${badgeToneClass}`}
+                        >
                           {planShortLabel}
                         </span>
                       )}
                     </div>
                   </div>
 
+                  {!user && (
+                    <Link
+                      to="/masuk"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-3 px-4 py-3 text-sm font-extrabold bg-[#FFF200] text-[#1E293B] hover:bg-[#FEF08A] transition-colors border-b border-slate-200"
+                    >
+                      <LogIn className="w-4 h-4 text-[#1574FF]" />
+                      <span>Masuk / Daftar Akun</span>
+                    </Link>
+                  )}
+
                   <Link
                     to="/paket"
-                    onClick={() => setMenuOpen(false)}
+                    onClick={(e) =>
+                      handleProtectedNavClick(e, '/paket', 'paket Bukuna Premium')
+                    }
                     className="flex items-center gap-3 px-4 py-3 text-sm font-extrabold bg-[#FF40E9]/10 text-[#C026D3] hover:bg-[#FF40E9] hover:text-white transition-colors border-b border-slate-100"
                   >
                     <Crown className="w-4 h-4 text-[#FF40E9]" />
@@ -217,12 +291,14 @@ export default function Header({ showSearch = true, showMenu = true }) {
                     className="flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"
                   >
                     <BookOpen className="w-4 h-4 text-[#00D614]" />
-                    <span>Semua Cerita & Koleksi</span>
+                    <span>Semua Cerita &amp; Koleksi</span>
                   </Link>
 
                   <Link
                     to="/favorit"
-                    onClick={() => setMenuOpen(false)}
+                    onClick={(e) =>
+                      handleProtectedNavClick(e, '/favorit', 'Cerita Favorit')
+                    }
                     className="flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"
                   >
                     <Heart className="w-4 h-4 text-[#FF40E9]" />
@@ -235,26 +311,19 @@ export default function Header({ showSearch = true, showMenu = true }) {
                     className="flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"
                   >
                     <User className="w-4 h-4 text-[#1574FF]" />
-                    <span>Profil & Riwayat Bacaan</span>
+                    <span>Profil &amp; Riwayat Bacaan</span>
                   </Link>
 
-                  <Link
-                    to="/splash"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors border-t border-slate-100"
-                  >
-                    <Sparkles className="w-4 h-4 text-[#FF4817]" />
-                    <span>Lihat Splash Screen</span>
-                  </Link>
-
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="w-full flex items-center gap-3 px-4 py-3 text-sm font-extrabold text-[#FF4817] hover:bg-[#FF4817] hover:text-white transition-colors border-t border-slate-100 cursor-pointer text-left"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    <span>{user ? 'Keluar Akun' : 'Masuk / Daftar'}</span>
-                  </button>
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-sm font-extrabold text-[#FF4817] hover:bg-[#FF4817] hover:text-white transition-colors border-t border-slate-100 cursor-pointer text-left"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Keluar Akun</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -264,4 +333,3 @@ export default function Header({ showSearch = true, showMenu = true }) {
     </header>
   );
 }
-

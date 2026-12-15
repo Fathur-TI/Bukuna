@@ -1,36 +1,32 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, User, Mail, Lock, AlertCircle, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, User, Mail, Lock, AlertCircle, BookOpen } from 'lucide-react';
 import Logo from '../components/Logo';
 import TextInput from '../components/TextInput';
 import { useBukuna } from '../context/BukunaContext';
 
 /**
- * Halaman 4: Daftar (sesuai File 1 Halaman 2)
- * - Menggunakan komponen reusable <TextInput /> di level atas (Nama Akun, Email, Password)
- * - Validasi: email valid, kata sandi minimal 8 karakter
- * - Keterangan bahwa akun ditujukan untuk guru dan orang tua, bukan anak
- * - Kotak centang wajib "Saya menyetujui Kebijakan BUKUNA"
+ * Halaman 4: Daftar Akun Baru (Ringkas & Ramah)
+ * - Hanya meminta Nama Lengkap, Email, dan Password (minimal 6 karakter).
+ * - Setelah signUp Supabase berhasil, langsung auto-login dan mengarahkan ke /beranda.
  */
 export default function RegisterPage() {
   const navigate = useNavigate();
-  const { register } = useBukuna();
+  const { register, showToast } = useBukuna();
 
   const [nama, setNama] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [agreedPolicy, setAgreedPolicy] = useState(false);
   const [error, setError] = useState('');
-  const [confirmationMessage, setConfirmationMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setConfirmationMessage('');
 
-    if (!nama.trim() || nama.trim().length < 2) {
-      setError('Mohon isi Nama Akun minimal 2 karakter.');
+    const cleanName = nama.trim();
+    if (!cleanName || cleanName.length < 2) {
+      setError('Mohon isi Nama Lengkap minimal 2 karakter.');
       return;
     }
 
@@ -46,33 +42,27 @@ export default function RegisterPage() {
       return;
     }
 
-    if (!password || password.length < 8) {
-      setError('Kata Sandi minimal terdiri dari 8 karakter agar akunmu aman.');
-      return;
-    }
-
-    if (!agreedPolicy) {
-      setError('Mohon centang persetujuan "Saya menyetujui Kebijakan BUKUNA" terlebih dahulu.');
+    if (!password || password.length < 6) {
+      setError('Password minimal terdiri dari 6 karakter.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const res = await register({ nama: nama.trim(), email: trimmedEmail, password });
+      const res = await register({
+        nama: cleanName,
+        email: trimmedEmail,
+        password,
+      });
       if (!res || !res.ok) {
-        setError((res && res.error) || 'Pendaftaran belum berhasil. Silakan coba lagi.');
-        return;
-      }
-
-      if (res.needsEmailConfirmation) {
-        setConfirmationMessage(
-          res.message ||
-            `Pendaftaran berhasil! Silakan periksa kotak masuk email ${trimmedEmail} untuk mengonfirmasi akun Anda sebelum masuk.`
+        setError(
+          (res && res.error) || 'Pendaftaran belum berhasil. Silakan coba lagi.'
         );
         return;
       }
 
-      navigate('/beranda');
+      // Langsung arahkan ke /beranda (auto-login) tanpa menahan di layar tunggu verifikasi email
+      navigate('/beranda', { replace: true });
     } finally {
       setIsSubmitting(false);
     }
@@ -100,15 +90,7 @@ export default function RegisterPage() {
             Daftar Akun Baru
           </h1>
           <p className="sub-section mt-1 text-[#475569]">
-            Buat akun untuk menyimpan koleksi dan cerita favorit pilihanmu
-          </p>
-        </div>
-
-        {/* Pemberitahuan: Akun ditujukan untuk guru dan orang tua, bukan anak */}
-        <div className="mt-4 rounded-2xl bg-[#E0F2FE] border border-[#93C5FD] p-3.5 flex items-start gap-2.5 text-left">
-          <ShieldCheck className="w-5 h-5 text-[#1574FF] shrink-0 mt-0.5" />
-          <p className="sub-help text-[#334155]">
-            Akun ditujukan untuk <strong className="text-[#1574FF]">guru dan orang tua</strong>, bukan anak. Pendamping dewasa mengelola akun untuk membacakan cerita bersama anak.
+            Daftar cepat untuk menyimpan favorit, koleksi, dan membuat cerita sendiri
           </p>
         </div>
 
@@ -123,101 +105,85 @@ export default function RegisterPage() {
           </div>
         )}
 
-        {/* Pesan Konfirmasi Email Jika Email Confirmation Aktif di Supabase */}
-        {confirmationMessage ? (
-          <div className="mt-5 p-5 rounded-3xl bg-[#F0FDF4] border-2 border-[#86EFAC] text-center space-y-4">
-            <CheckCircle2 className="w-12 h-12 text-[#00D614] mx-auto" />
-            <h2 className="font-heading font-extrabold text-xl text-[#1574FF]">
-              Cek Email Konfirmasi Anda
-            </h2>
-            <p className="sub-section text-[#334155]">
-              {confirmationMessage}
-            </p>
-            <button
-              type="button"
-              onClick={() => navigate('/masuk')}
-              className="w-full min-h-[50px] py-3 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-base shadow-lg cursor-pointer"
+        {/* Form Daftar Ringkas: Nama Lengkap, Email, Password */}
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="mt-5 flex flex-col gap-4 w-full"
+        >
+          <TextInput
+            id="reg-nama"
+            name="nama"
+            label="Nama Lengkap"
+            type="text"
+            inputMode="text"
+            autoComplete="name"
+            value={nama}
+            onChange={(e) => setNama(e.target.value)}
+            placeholder="Contoh: Ibu Rini Susanti"
+            icon={User}
+          />
+
+          <TextInput
+            id="reg-email"
+            name="email"
+            label="Email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="nama@email.com"
+            icon={Mail}
+          />
+
+          <TextInput
+            id="reg-password"
+            name="password"
+            label="Password"
+            type="password"
+            inputMode="text"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Minimal 6 karakter"
+            icon={Lock}
+            showPasswordToggle={true}
+          />
+
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="mt-2 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"
+          >
+            {isSubmitting ? 'MENDAFTARKAN...' : 'DAFTAR & MULAI BACA'}
+          </button>
+        </form>
+
+        <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              if (showToast) {
+                showToast('Selamat menjelajahi cerita & kuis Bukuna sebagai Tamu!');
+              }
+              navigate('/beranda');
+            }}
+            className="w-full min-h-[46px] py-2.5 px-5 rounded-full bg-[#FFF200] hover:bg-[#FEF08A] text-[#1E293B] border-2 border-[#1574FF] font-heading font-extrabold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <BookOpen className="w-4 h-4 text-[#1574FF] shrink-0" />
+            <span>Masuk sebagai Tamu (Jelajahi Dulu)</span>
+          </button>
+
+          <div className="text-center text-sm text-[#475569]">
+            Sudah punya akun?{' '}
+            <Link
+              to="/masuk"
+              className="font-extrabold text-[#1574FF] hover:underline"
             >
-              Ke Halaman Masuk
-            </button>
+              Masuk di sini
+            </Link>
           </div>
-        ) : (
-          /* Form Daftar menggunakan komponen reusable TextInput */
-          <form onSubmit={handleSubmit} noValidate className="mt-5 flex flex-col gap-4 w-full">
-            <TextInput
-              id="reg-nama"
-              name="nama"
-              label="Nama Akun"
-              type="text"
-              inputMode="text"
-              autoComplete="name"
-              value={nama}
-              onChange={(e) => setNama(e.target.value)}
-              placeholder="Contoh: Ibu Guru Rini"
-              icon={User}
-            />
-
-            <TextInput
-              id="reg-email"
-              name="email"
-              label="Alamat Email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="nama@email.com"
-              icon={Mail}
-            />
-
-            <TextInput
-              id="reg-password"
-              name="password"
-              label="Kata Sandi (Password)"
-              type="password"
-              inputMode="text"
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimal 8 karakter"
-              icon={Lock}
-              showPasswordToggle={true}
-            />
-
-            {/* Kotak Centang Persetujuan Kebijakan BUKUNA */}
-            <label
-              htmlFor="reg-policy-checkbox"
-              className="mt-1 flex items-start gap-3 p-3 rounded-2xl bg-[#F8FAFC] hover:bg-[#E0F2FE] border border-[#DBEAFE] cursor-pointer select-none text-left transition-colors"
-            >
-              <input
-                id="reg-policy-checkbox"
-                name="agreedPolicy"
-                type="checkbox"
-                checked={agreedPolicy}
-                onChange={(e) => setAgreedPolicy(e.target.checked)}
-                className="mt-0.5 w-5 h-5 rounded accent-[#1574FF] shrink-0 cursor-pointer"
-              />
-              <span className="sub-help text-[#334155]">
-                Saya adalah guru atau orang tua/wali dan{' '}
-                <strong className="text-[#1574FF]">Saya menyetujui Kebijakan BUKUNA</strong>.
-              </span>
-            </label>
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="mt-1 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"
-            >
-              {isSubmitting ? 'MENDAFTARKAN...' : 'DAFTAR'}
-            </button>
-          </form>
-        )}
-
-        <div className="mt-6 text-center text-sm text-[#475569]">
-          Sudah punya akun?{' '}
-          <Link to="/masuk" className="font-extrabold text-[#1574FF] hover:underline">
-            Masuk di sini
-          </Link>
         </div>
       </div>
     </main>

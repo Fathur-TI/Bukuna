@@ -65,6 +65,7 @@ export default function ProfilePage() {
     readingHistory,
     quizResults = [],
     logout,
+    requireAuth,
   } = useBukuna();
 
   const [activeSection, setActiveSection] = useState('riwayat'); // 'riwayat' | 'kuis'
@@ -89,11 +90,16 @@ export default function ProfilePage() {
   const handleLogout = async () => {
     if (user) {
       await logout();
+      navigate('/beranda');
+    } else {
+      navigate('/masuk');
     }
-    navigate('/auth');
   };
 
   const handleCreateNewStory = () => {
+    if (!user && requireAuth && !requireAuth('fitur Buat Cerita Sendiri')) {
+      return;
+    }
     try {
       sessionStorage.removeItem('bukuna_working_draft_id_v1');
     } catch {
@@ -114,11 +120,21 @@ export default function ProfilePage() {
             <CatAvatar size="lg" className="mt-1" />
 
             <h1 className="mt-4 font-heading font-extrabold text-2xl text-[#1574FF]">
-              {user ? user.nama || user.name : 'Tamu Bukuna'}
+              {user ? user.nama || user.name : 'Mode Tamu Bukuna'}
             </h1>
             <p className="sub-label text-[#475569] mt-0.5">
-              {user ? user.email : 'Belum masuk akun'}
+              {user ? user.email : 'Menjelajahi cerita & kuis tanpa akun'}
             </p>
+
+            {!user && (
+              <Link
+                to="/masuk"
+                className="mt-3 w-full min-h-[46px] px-5 py-2.5 rounded-full bg-[#FFF200] hover:bg-[#FEF08A] text-[#1E293B] border-2 border-[#1574FF] font-heading font-extrabold text-sm shadow-md flex items-center justify-center gap-2 transition-all"
+              >
+                <LogIn className="w-4 h-4 text-[#1574FF]" />
+                <span>Masuk / Daftar Akun</span>
+              </Link>
+            )}
 
             {user && (user.role || user.peran) && (
               <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
@@ -134,6 +150,12 @@ export default function ProfilePage() {
 
             <Link
               to="/paket"
+              onClick={(e) => {
+                if (!user && requireAuth) {
+                  e.preventDefault();
+                  requireAuth('paket Bukuna Premium');
+                }
+              }}
               className="mt-3 w-full min-h-[44px] px-4 py-2 rounded-full bg-[#FF40E9] hover:bg-[#E028CC] text-white border-2 border-[#FFF200] font-heading font-extrabold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 transition-all"
             >
               <Crown className="w-4 h-4 text-[#FFF200]" />
@@ -170,7 +192,10 @@ export default function ProfilePage() {
               {/* Menu 0: Cerita Saya (Fitur Tahap 1) */}
               <button
                 type="button"
-                onClick={() => navigate('/cerita-saya')}
+                onClick={() => {
+                  if (!user && requireAuth && !requireAuth('Cerita Saya')) return;
+                  navigate('/cerita-saya');
+                }}
                 className="w-full min-h-[54px] px-5 py-3.5 flex items-center justify-between font-heading font-extrabold text-base hover:bg-[#E0F2FE] transition-colors cursor-pointer bg-[#FEFCE8]"
               >
                 <span className="flex items-center gap-3.5">
@@ -208,7 +233,10 @@ export default function ProfilePage() {
               {/* Menu 2: Cerita Favorit */}
               <button
                 type="button"
-                onClick={() => navigate('/favorit')}
+                onClick={() => {
+                  if (!user && requireAuth && !requireAuth('Cerita Favorit')) return;
+                  navigate('/favorit');
+                }}
                 className="w-full min-h-[54px] px-5 py-3.5 flex items-center justify-between font-heading font-extrabold text-base bg-white hover:bg-[#E0F2FE] transition-colors cursor-pointer"
               >
                 <span className="flex items-center gap-3.5">

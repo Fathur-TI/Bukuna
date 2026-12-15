@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Mail, Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Mail, Lock, AlertCircle, CheckCircle2, BookOpen } from 'lucide-react';
 import Logo from '../components/Logo';
 import TextInput from '../components/TextInput';
 import { useBukuna } from '../context/BukunaContext';
@@ -21,6 +21,7 @@ export default function LoginPage() {
     requestPasswordReset,
     isPasswordRecovery,
     confirmNewPassword,
+    showToast,
   } = useBukuna();
 
   const [email, setEmail] = useState('');
@@ -53,8 +54,8 @@ export default function LoginPage() {
       return;
     }
 
-    if (password.length < 8) {
-      setError('Kata Sandi minimal terdiri dari 8 karakter.');
+    if (password.length < 6) {
+      setError('Password minimal terdiri dari 6 karakter.');
       return;
     }
 
@@ -109,8 +110,8 @@ export default function LoginPage() {
     setError('');
     setInfoMessage('');
 
-    if (!newPassword || newPassword.length < 8) {
-      setError('Kata Sandi baru minimal terdiri dari 8 karakter.');
+    if (!newPassword || newPassword.length < 6) {
+      setError('Kata Sandi baru minimal terdiri dari 6 karakter.');
       return;
     }
 
@@ -179,7 +180,7 @@ export default function LoginPage() {
           </h1>
           <p className="sub-section mt-1 text-[#475569]">
             {isPasswordRecovery
-              ? 'Masukkan kata sandi baru (minimal 8 karakter) untuk akun BUKUNA Anda'
+              ? 'Masukkan kata sandi baru (minimal 6 karakter) untuk akun BUKUNA Anda'
               : forgotMode
               ? 'Masukkan alamat email akun Anda, kami akan mengirimkan tautan untuk mengatur ulang kata sandi'
               : 'Masukkan email dan kata sandi akun Guru atau Orang Tua untuk mulai membaca cerita seru'}
@@ -220,7 +221,7 @@ export default function LoginPage() {
               autoComplete="new-password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Minimal 8 karakter"
+              placeholder="Minimal 6 karakter"
               icon={Lock}
               showPasswordToggle={true}
             />
@@ -295,7 +296,7 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimal 8 karakter"
+                placeholder="Minimal 6 karakter"
                 icon={Lock}
                 showPasswordToggle={true}
               />
@@ -325,11 +326,27 @@ export default function LoginPage() {
           </form>
         )}
 
-        <div className="mt-6 text-center text-sm text-[#475569]">
-          Belum punya akun?{' '}
-          <Link to="/daftar" className="font-extrabold text-[#1574FF] hover:underline">
-            Daftar Sekarang
-          </Link>
+        <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              if (showToast) {
+                showToast('Selamat menjelajahi cerita & kuis Bukuna sebagai Tamu!');
+              }
+              navigate('/beranda');
+            }}
+            className="w-full min-h-[48px] py-2.5 px-5 rounded-full bg-[#FFF200] hover:bg-[#FEF08A] text-[#1E293B] border-2 border-[#1574FF] font-heading font-extrabold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <BookOpen className="w-4 h-4 text-[#1574FF] shrink-0" />
+            <span>Masuk sebagai Tamu (Jelajahi Dulu)</span>
+          </button>
+
+          <div className="text-center text-sm text-[#475569]">
+            Belum punya akun?{' '}
+            <Link to="/daftar" className="font-extrabold text-[#1574FF] hover:underline">
+              Daftar Sekarang
+            </Link>
+          </div>
         </div>
 
         {isDemoMode && (

@@ -32,6 +32,7 @@ export default function MyStories() {
   const importInputRef = useRef(null);
   const {
     user,
+    authLoading,
     myStories,
     hasPremiumGeneral,
     userCreatedStoriesCount,
@@ -42,6 +43,7 @@ export default function MyStories() {
     exportUserStory,
     importUserStory,
     showToast,
+    requireAuth,
   } = useBukuna();
 
   const [filterStatus, setFilterStatus] = useState('semua'); // 'semua' | 'terbit' | 'draf'
@@ -56,6 +58,9 @@ export default function MyStories() {
   });
 
   const handleStartNewStory = () => {
+    if (!user && requireAuth && !requireAuth('fitur Buat Cerita Sendiri')) {
+      return;
+    }
     if (!canCreateCustomStory) {
       openPricingModal(
         `Paket General (Gratis) dibatasi maksimal ${FREE_CUSTOM_STORY_LIMIT} cerita buatan sendiri. Upgrade ke Premium untuk membuat cerita tanpa batas!`
@@ -218,6 +223,31 @@ export default function MyStories() {
         </div>
 
         {/* Pesan Error Impor jika ada */}
+        {!authLoading && !user ? (
+          <div className="mt-6 bg-white border-2 border-[#DBEAFE] rounded-[32px] p-8 sm:p-11 text-center max-w-lg mx-auto shadow-lg">
+            <h2 className="font-heading text-2xl font-extrabold text-[#1574FF]">
+              Masuk untuk Membuat Cerita Sendiri
+            </h2>
+            <p className="sub-section mt-2 text-[#475569]">
+              Yuk Masuk atau Daftar akun Bukuna terlebih dahulu agar cerita karya Anda dapat disimpan dan dibaca bersama si kecil!
+            </p>
+            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Link
+                to="/masuk"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-bold text-sm sm:text-base shadow-lg"
+              >
+                <span>Masuk Akun</span>
+              </Link>
+              <Link
+                to="/daftar"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-bold text-sm sm:text-base shadow-lg"
+              >
+                <span>Daftar Gratis</span>
+              </Link>
+            </div>
+          </div>
+        ) : null}
+
         {importError && (
           <div
             role="alert"

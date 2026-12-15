@@ -75,6 +75,7 @@ export default function CollectionPage() {
     removeStoryFromCollection,
     isInCollection,
     showToast,
+    requireAuth,
   } = useBukuna();
   const [activeTab, setActiveTab] = useState('semua'); // 'semua' | 'koleksi'
   const [selectedCategory, setSelectedCategory] = useState('Semua Cerita');
@@ -170,6 +171,9 @@ export default function CollectionPage() {
   };
 
   const handleCreateStory = () => {
+    if (!user && requireAuth && !requireAuth('fitur Buat Cerita Sendiri')) {
+      return;
+    }
     try {
       sessionStorage.removeItem('bukuna_working_draft_id_v1');
     } catch {
@@ -282,7 +286,10 @@ export default function CollectionPage() {
 
             <button
               type="button"
-              onClick={() => navigate('/cerita-saya')}
+              onClick={() => {
+                if (!user && requireAuth && !requireAuth('Cerita Saya')) return;
+                navigate('/cerita-saya');
+              }}
               className="min-h-[44px] px-4 py-2 rounded-full bg-[#93C5FD] hover:bg-[#60A5FA] text-[#1E293B] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
             >
               <Edit3 className="w-4 h-4" />
@@ -304,7 +311,12 @@ export default function CollectionPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('koleksi')}
+                onClick={() => {
+                  if (!user && requireAuth && !requireAuth('Koleksi Cerita')) {
+                    return;
+                  }
+                  setActiveTab('koleksi');
+                }}
                 className={`min-h-[40px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
                   activeTab === 'koleksi'
                     ? 'bg-[#FB923C] text-white shadow-sm'

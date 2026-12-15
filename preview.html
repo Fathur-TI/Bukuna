@@ -2153,7 +2153,7 @@ function translateAuthError(err) {
     lower.includes('password should be at least') ||
     lower.includes('weak_password')
   ) {
-    return 'Kata Sandi minimal harus terdiri dari 8 karakter.';
+    return 'Password minimal harus terdiri dari 6 karakter.';
   }
   if (
     lower.includes('unable to validate email address') ||
@@ -2460,7 +2460,7 @@ async function registerWithEmail({ nama, email, password }) {
   try {
     const redirectUrl =
       typeof window !== 'undefined' && window.location
-        ? `${window.location.origin}/masuk`
+        ? `${window.location.origin}/beranda`
         : undefined;
 
     const { data, error } = await supabase.auth.signUp({
@@ -2469,6 +2469,7 @@ async function registerWithEmail({ nama, email, password }) {
       options: {
         emailRedirectTo: redirectUrl,
         data: {
+          full_name: cleanName,
           nama_akun: cleanName,
           nama: cleanName,
           name: cleanName,
@@ -2512,12 +2513,44 @@ async function registerWithEmail({ nama, email, password }) {
       };
     }
 
+    // Jika sesi belum otomatis dikembalikan dari signUp, coba signInWithPassword langsung
+    const signInAttempt = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password,
+    });
+    if (!signInAttempt.error && signInAttempt.data && signInAttempt.data.user) {
+      const profileUser = await fetchOrEnsureProfile(
+        signInAttempt.data.user,
+        cleanName
+      );
+      return {
+        ok: true,
+        user: profileUser,
+        needsEmailConfirmation: false,
+        isDemoMode: false,
+      };
+    }
+
+    // Fallback auto-login langsung menggunakan objek user yang baru dibuat agar tidak tertahan di halaman verifikasi
+    if (data && data.user) {
+      const profileUser = await fetchOrEnsureProfile(data.user, cleanName);
+      return {
+        ok: true,
+        user: profileUser,
+        needsEmailConfirmation: false,
+        isDemoMode: false,
+      };
+    }
+
     return {
       ok: true,
-      user: null,
-      needsEmailConfirmation: true,
+      user: buildNormalizedUser({
+        id: `pending-${Date.now()}`,
+        email: cleanEmail,
+        user_metadata: { full_name: cleanName, nama_akun: cleanName },
+      }),
+      needsEmailConfirmation: false,
       isDemoMode: false,
-      message: `Pendaftaran berhasil! Kami telah mengirimkan email konfirmasi ke ${cleanEmail}. Silakan buka kotak masuk email Anda dan klik tautan verifikasi sebelum masuk.`,
     };
   } catch (err) {
     if (isNetworkOrFetchError(err)) {
@@ -2731,10 +2764,10 @@ async function sendPasswordReset(email) {
  * 7. PERBARUI KATA SANDI BARU (Saat pengguna kembali dari tautan email reset password)
  */
 async function updateUserPassword(newPassword) {
-  if (!newPassword || String(newPassword).length < 8) {
+  if (!newPassword || String(newPassword).length < 6) {
     return {
       ok: false,
-      error: 'Kata Sandi baru minimal terdiri dari 8 karakter.',
+      error: 'Kata Sandi baru minimal terdiri dari 6 karakter.',
     };
   }
 
@@ -7999,6 +8032,7 @@ const { BukunaProvider, useBukuna } = (function() {
 
 
 
+
 const BukunaContext = createContext(null);
 
 const STORAGE_KEYS = {
@@ -8089,6 +8123,7 @@ function BukunaProvider({ children }) {
   const [authLoading, setAuthLoading] = useState(() => !isAuthInDemoMode());
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
 
+  const navigate = useNavigate();
   const [user, setUser] = useState(() => {
     if (isAuthInDemoMode()) {
       const storedDemo = readStorage('bukuna_demo_user_v1', {
@@ -8174,15 +8209,49 @@ function BukunaProvider({ children }) {
     return null;
   }, [applyLatestUserState]);
 
+  const [toastMessage, setToastMessage] = useState(null);
+  const [toastType, setToastType] = useState('info');
+
+  const showToast = useCallback((text, type = 'info') => {
+    const normalizedType = type === 'error' ? 'error' : 'info';
+    setToastType(normalizedType);
+    setToastMessage(text);
+    const duration = normalizedType === 'error' ? 5200 : 3200;
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === text ? null : prev));
+    }, duration);
+  }, []);
+
+  const requireAuth = useCallback(
+    (featureLabel = 'fitur ini') => {
+      if (user) return true;
+      showToast(
+        `Yuk Masuk atau Daftar akun terlebih dahulu untuk menggunakan ${featureLabel}!`
+      );
+      navigate('/masuk');
+      return false;
+    },
+    [user, showToast, navigate]
+  );
+
   const openPricingModal = useCallback(
     (reason = '') => {
+      if (!user) {
+        const msg =
+          typeof reason === 'string' && reason.trim()
+            ? `${reason} Yuk Masuk atau Daftar akun terlebih dahulu!`
+            : 'Yuk Masuk atau Daftar akun terlebih dahulu untuk memilih paket Bukuna Premium!';
+        showToast(msg);
+        navigate('/masuk');
+        return;
+      }
       setPricingModalReason(typeof reason === 'string' ? reason : '');
       setPricingModalOpen(true);
       if (!isAuthInDemoMode()) {
         refreshUserProfile().catch(() => {});
       }
     },
-    [refreshUserProfile]
+    [user, showToast, navigate, refreshUserProfile]
   );
 
   const closePricingModal = useCallback(() => {
@@ -8266,19 +8335,6 @@ function BukunaProvider({ children }) {
     const raw = readStorage(STORAGE_KEYS.QUIZ_RESULTS, []);
     return sanitizeQuizResultsList(raw, validQuizIds);
   });
-
-  const [toastMessage, setToastMessage] = useState(null);
-  const [toastType, setToastType] = useState('info');
-
-  const showToast = useCallback((text, type = 'info') => {
-    const normalizedType = type === 'error' ? 'error' : 'info';
-    setToastType(normalizedType);
-    setToastMessage(text);
-    const duration = normalizedType === 'error' ? 5200 : 3200;
-    setTimeout(() => {
-      setToastMessage((prev) => (prev === text ? null : prev));
-    }, duration);
-  }, []);
 
   // Muat sesi awal dari authService (Supabase atau Mode Demo) dan dengarkan perubahan sesi
   useEffect(() => {
@@ -8546,6 +8602,12 @@ function BukunaProvider({ children }) {
 
   const createUserStory = useCallback(
     async (storyData) => {
+      if (!user) {
+        requireAuth('fitur Buat Cerita Sendiri');
+        const err = new Error('Silakan Masuk atau Daftar akun terlebih dahulu.');
+        err.isAuthRequired = true;
+        throw err;
+      }
       const alreadyExists =
         storyData &&
         storyData.id &&
@@ -8589,6 +8651,7 @@ function BukunaProvider({ children }) {
       userCreatedStoriesCount,
       openPricingModal,
       refreshCatalogStories,
+      requireAuth,
     ]
   );
 
@@ -8699,17 +8762,13 @@ function BukunaProvider({ children }) {
         password,
       });
       setIsDemoMode(Boolean(res.isDemoMode || isAuthInDemoMode()));
-      if (res.ok) {
-        if (res.user) {
-          setUser(res.user);
-          showToast(`Halo ${res.user.nama}! Akunmu berhasil dibuat.`);
-        } else if (res.needsEmailConfirmation) {
-          showToast('Pendaftaran berhasil! Silakan cek email Anda untuk konfirmasi.');
-        }
+      if (res.ok && res.user) {
+        applyLatestUserState(res.user);
+        showToast(`Halo ${res.user.nama}! Akunmu berhasil dibuat, selamat membaca!`);
       }
       return res;
     },
-    [showToast]
+    [showToast, applyLatestUserState]
   );
 
   const logout = useCallback(async () => {
@@ -8749,6 +8808,10 @@ function BukunaProvider({ children }) {
   const toggleFavorite = useCallback(
     async (storyId) => {
       if (!storyId) return;
+      if (!user) {
+        requireAuth('Cerita Favorit');
+        return;
+      }
       const targetStory = getAnyStoryById(storyId);
       const canonicalId = (targetStory && targetStory.id) || storyId;
       const slugId = targetStory && targetStory.slug ? targetStory.slug : null;
@@ -8787,12 +8850,16 @@ function BukunaProvider({ children }) {
         }
       }
     },
-    [favorites, getAnyStoryById, showToast, isDemoMode, user]
+    [favorites, getAnyStoryById, showToast, isDemoMode, user, requireAuth]
   );
 
   // 1. Membuat koleksi baru di tabel `public.collections` (id, user_id, name, description)
   const createCollection = useCallback(
     async ({ name, description = '' }) => {
+      if (!user) {
+        requireAuth('Koleksi Cerita');
+        return null;
+      }
       const cleanName = String(name || '').trim();
       if (!cleanName) {
         throw new Error('Nama koleksi wajib diisi.');
@@ -8828,13 +8895,17 @@ function BukunaProvider({ children }) {
       showToast(`Koleksi "${cleanName}" berhasil dibuat! 📚`);
       return newCol;
     },
-    [user, isDemoMode, showToast]
+    [user, isDemoMode, showToast, requireAuth]
   );
 
   // 2. Menghapus koleksi dari tabel `public.collections` & `public.collection_items`
   const deleteCollection = useCallback(
     async (collectionId) => {
       if (!collectionId) return;
+      if (!user) {
+        requireAuth('Koleksi Cerita');
+        return;
+      }
       const target = userCollections.find((c) => c.id === collectionId);
 
       setUserCollections((prev) => {
@@ -8856,13 +8927,17 @@ function BukunaProvider({ children }) {
           : 'Koleksi telah dihapus.'
       );
     },
-    [userCollections, isDemoMode, user, showToast]
+    [userCollections, isDemoMode, user, showToast, requireAuth]
   );
 
   // 3. Menambahkan cerita ke koleksi tertentu di `public.collection_items`
   const addStoryToCollection = useCallback(
     async (collectionId, storyId) => {
       if (!storyId) return;
+      if (!user) {
+        requireAuth('Koleksi Cerita');
+        return;
+      }
       const targetStory = getAnyStoryById(storyId);
       const canonicalStoryId = (targetStory && targetStory.id) || storyId;
 
@@ -8917,6 +8992,7 @@ function BukunaProvider({ children }) {
       isDemoMode,
       user,
       showToast,
+      requireAuth,
     ]
   );
 
@@ -8924,6 +9000,10 @@ function BukunaProvider({ children }) {
   const removeStoryFromCollection = useCallback(
     async (collectionId, storyId) => {
       if (!storyId) return;
+      if (!user) {
+        requireAuth('Koleksi Cerita');
+        return;
+      }
       const targetStory = getAnyStoryById(storyId);
       const canonicalStoryId = (targetStory && targetStory.id) || storyId;
       const slugId = targetStory && targetStory.slug ? targetStory.slug : null;
@@ -8970,13 +9050,17 @@ function BukunaProvider({ children }) {
 
       showToast('Cerita dihapus dari Koleksi');
     },
-    [getAnyStoryById, isDemoMode, user, showToast]
+    [getAnyStoryById, isDemoMode, user, showToast, requireAuth]
   );
 
   // 5. Toggle cepat (tombol "+ Koleksi" pada Detail Cerita / Halaman Baca / Selesai Membaca)
   const toggleCollection = useCallback(
     async (storyId, collectionId = null) => {
       if (!storyId) return;
+      if (!user) {
+        requireAuth('Koleksi Cerita');
+        return;
+      }
       const targetStory = getAnyStoryById(storyId);
       const canonicalStoryId = (targetStory && targetStory.id) || storyId;
       const slugId = targetStory && targetStory.slug ? targetStory.slug : null;
@@ -9022,6 +9106,8 @@ function BukunaProvider({ children }) {
       collections,
       removeStoryFromCollection,
       addStoryToCollection,
+      user,
+      requireAuth,
     ]
   );
 
@@ -9264,6 +9350,7 @@ function BukunaProvider({ children }) {
         toastMessage,
         toastType,
         showToast,
+        requireAuth,
       }}, children)
   );
 }
@@ -10156,16 +10243,16 @@ const { Header } = (function() {
 
 
 /**
- * Header BUKUNA sesuai File 1 & File 2:
- * Logo di kiri, ikon Cari (Q) dan menu titik tiga (⋮) di kanan.
- * Menampilkan tombol "Bukuna Premium", badge status paket aktif milik user,
- * serta tombol/link "Dashboard Admin" khusus apabila user yang login memiliki role === 'ADMIN'.
+ * Header BUKUNA:
+ * - Logo di kiri, menu navigasi tengah (desktop), serta tombol "Masuk / Daftar" (jika mode tamu)
+ *   atau pill profil user + status paket aktif (jika sudah login).
  */
 function Header({ showSearch = true, showMenu = true }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
   const navigate = useNavigate();
-  const { user, isAdmin, planTier, planShortLabel, logout } = useBukuna();
+  const { user, isAdmin, planTier, planShortLabel, logout, requireAuth } =
+    useBukuna();
 
   const badgeToneClass =
     isAdmin || planTier === PLAN_TIERS.PREMIUM_GURU
@@ -10186,31 +10273,58 @@ function Header({ showSearch = true, showMenu = true }) {
 
   const handleLogout = () => {
     setMenuOpen(false);
-    logout();
-    navigate('/auth');
+    if (user) {
+      logout();
+      navigate('/beranda');
+    } else {
+      navigate('/masuk');
+    }
+  };
+
+  const handleProtectedNavClick = (e, targetPath, featureLabel) => {
+    setMenuOpen(false);
+    if (!user && requireAuth) {
+      e.preventDefault();
+      requireAuth(featureLabel);
+      return;
+    }
+    navigate(targetPath);
   };
 
   return (
-    React.createElement("header", {className: "sticky top-0 z-30 w-full bg-[#1574FF] border-b-2 border-white/25 shadow-md"}, React.createElement("div", {className: "max-w-[1280px] mx-auto px-3 sm:px-6 h-16 sm:h-18 lg:h-20 flex items-center justify-between gap-2 lg:gap-3"}, React.createElement(Link, {to: "/beranda", className: "inline-flex items-center shrink-0 py-1 rounded-xl focus:outline-none", "aria-label": "Kembali ke Beranda Bukuna"}, React.createElement(Logo, {size: "navbar"})), React.createElement("nav", {"aria-label": "Navigasi Utama Desktop", className: "hidden lg:flex items-center lg:gap-1.5 xl:gap-2.5 flex-nowrap whitespace-nowrap"}, React.createElement(Link, {to: "/beranda", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Beranda"), React.createElement(Link, {to: "/koleksi", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Koleksi Cerita"), React.createElement(Link, {to: "/favorit", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Cerita Favorit"), React.createElement(Link, {to: "/kuis", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-[#FFF200] hover:bg-white/20 transition-colors inline-flex items-center gap-1.5"}, React.createElement(Sparkles, {className: "w-4 h-4"}), React.createElement("span", null, "Main Kuis")), React.createElement(Link, {to: "/tentang", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Tentang Kami"), React.createElement(Link, {to: "/paket", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] shadow-sm transition-colors inline-flex items-center gap-1.5"}, React.createElement(Crown, {className: "w-4 h-4 text-[#FFF200]"}), React.createElement("span", null, "Bukuna Premium")), isAdmin && (
+    React.createElement("header", {className: "sticky top-0 z-30 w-full bg-[#1574FF] border-b-2 border-white/25 shadow-md"}, React.createElement("div", {className: "max-w-[1280px] mx-auto px-3 sm:px-6 h-16 sm:h-18 lg:h-20 flex items-center justify-between gap-2 lg:gap-3"}, React.createElement(Link, {to: "/beranda", className: "inline-flex items-center shrink-0 py-1 rounded-xl focus:outline-none", "aria-label": "Kembali ke Beranda Bukuna"}, React.createElement(Logo, {size: "navbar"})), React.createElement("nav", {"aria-label": "Navigasi Utama Desktop", className: "hidden lg:flex items-center lg:gap-1.5 xl:gap-2.5 flex-nowrap whitespace-nowrap"}, React.createElement(Link, {to: "/beranda", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Beranda"), React.createElement(Link, {to: "/koleksi", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Koleksi Cerita"), React.createElement(Link, {to: "/favorit", onClick: (e) =>
+              handleProtectedNavClick(e, '/favorit', 'Cerita Favorit'), className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Cerita Favorit"), React.createElement(Link, {to: "/kuis", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-[#FFF200] hover:bg-white/20 transition-colors inline-flex items-center gap-1.5"}, React.createElement(Sparkles, {className: "w-4 h-4"}), React.createElement("span", null, "Main Kuis")), React.createElement(Link, {to: "/tentang", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Tentang Kami"), React.createElement(Link, {to: "/paket", onClick: (e) =>
+              handleProtectedNavClick(e, '/paket', 'paket Bukuna Premium'), className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] shadow-sm transition-colors inline-flex items-center gap-1.5"}, React.createElement(Crown, {className: "w-4 h-4 text-[#FFF200]"}), React.createElement("span", null, "Bukuna Premium")), isAdmin && (
             React.createElement(Link, {to: "/admin", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF4817] hover:bg-[#E0390B] border-2 border-[#FFF200] shadow-md transition-all inline-flex items-center gap-1.5"}, React.createElement(ShieldCheck, {className: "w-4 h-4"}), React.createElement("span", null, "Dashboard Admin"))
-          ), React.createElement(Link, {to: "/akun", className: "sub-top-nav px-2 xl:px-2.5 py-1 rounded-full text-xs xl:text-sm font-extrabold text-[#1E293B] bg-[#FFF200] whitespace-nowrap hover:bg-[#FEF08A] border-2 border-white shadow-sm transition-colors inline-flex items-center gap-1.5 xl:gap-2"}, React.createElement("span", {className: "truncate max-w-[96px] xl:max-w-[110px]"}, user ? (String(user.nama || '').trim().split(/\s+/)[0] || 'Akun') : 'Akun Saya'), user && (
-              React.createElement("span", {className: `px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${badgeToneClass}`}, planShortLabel)
-            ))), React.createElement("div", {className: "flex items-center gap-1.5 sm:gap-2", ref: menuRef}, React.createElement(Link, {to: "/paket", className: "lg:hidden min-h-[38px] px-2.5 py-1.5 rounded-full bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1 shadow-md"}, React.createElement(Crown, {className: "w-3.5 h-3.5 text-[#FFF200]"}), React.createElement("span", null, user ? planShortLabel : 'Premium')), isAdmin && (
+          ), user ? (
+            React.createElement(Link, {to: "/akun", className: "sub-top-nav px-2 xl:px-2.5 py-1 rounded-full text-xs xl:text-sm font-extrabold text-[#1E293B] bg-[#FFF200] whitespace-nowrap hover:bg-[#FEF08A] border-2 border-white shadow-sm transition-colors inline-flex items-center gap-1.5 xl:gap-2"}, React.createElement("span", {className: "truncate max-w-[96px] xl:max-w-[110px]"}, String(user.nama || '').trim().split(/\s+/)[0] || 'Akun'), React.createElement("span", {className: `px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${badgeToneClass}`}, planShortLabel))
+          ) : (
+            React.createElement(Link, {to: "/masuk", className: "sub-top-nav px-3 py-1.5 rounded-full text-xs xl:text-sm font-extrabold text-[#1E293B] bg-[#FFF200] whitespace-nowrap hover:bg-[#FEF08A] border-2 border-white shadow-sm transition-colors inline-flex items-center gap-1.5"}, React.createElement(LogIn, {className: "w-4 h-4 text-[#1574FF]"}), React.createElement("span", null, "Masuk / Daftar"))
+          )), React.createElement("div", {className: "flex items-center gap-1.5 sm:gap-2", ref: menuRef}, user ? (
+            React.createElement(Link, {to: "/paket", className: "lg:hidden min-h-[38px] px-2.5 py-1.5 rounded-full bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1 shadow-md whitespace-nowrap"}, React.createElement(Crown, {className: "w-3.5 h-3.5 text-[#FFF200]"}), React.createElement("span", null, planShortLabel))
+          ) : (
+            React.createElement(Link, {to: "/masuk", className: "lg:hidden min-h-[38px] px-3 py-1.5 rounded-full bg-[#FFF200] hover:bg-[#FEF08A] border-2 border-white text-[#1E293B] font-heading font-extrabold text-xs inline-flex items-center gap-1 shadow-md whitespace-nowrap"}, React.createElement(LogIn, {className: "w-3.5 h-3.5 text-[#1574FF]"}), React.createElement("span", null, "Masuk / Daftar"))
+          ), isAdmin && (
             React.createElement(Link, {to: "/admin", className: "lg:hidden min-h-[38px] px-3 py-1.5 rounded-full bg-[#FF4817] hover:bg-[#E0390B] border-2 border-[#FFF200] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1 shadow-md"}, React.createElement(ShieldCheck, {className: "w-3.5 h-3.5"}), React.createElement("span", null, "Admin"))
           ), showSearch && (
-            React.createElement("button", {type: "button", onClick: () => navigate('/pencarian'), "aria-label": "Cari cerita", className: "w-11 h-11 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-colors cursor-pointer"}, React.createElement(Search, {className: "w-6 h-6 stroke-[2.5]"}))
+            React.createElement("button", {type: "button", onClick: () => navigate('/pencarian'), "aria-label": "Cari cerita", className: "w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-colors cursor-pointer"}, React.createElement(Search, {className: "w-6 h-6 stroke-[2.5]"}))
           ), showMenu && (
-            React.createElement("div", {className: "relative"}, React.createElement("button", {type: "button", onClick: () => setMenuOpen((prev) => !prev), "aria-label": "Menu lainnya", "aria-expanded": menuOpen, className: "w-11 h-11 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-colors cursor-pointer"}, React.createElement(MoreVertical, {className: "w-6 h-6 stroke-[2.5]"})), menuOpen && (
-                React.createElement("div", {className: "absolute right-0 mt-2 w-64 rounded-2xl bg-white border-2 border-[#93C5FD] shadow-2xl py-2 z-50 text-[#1E293B] overflow-hidden"}, React.createElement("div", {className: "px-4 py-2.5 bg-[#E0F2FE]/70 border-b border-slate-200"}, React.createElement("p", {className: "text-xs text-[#1574FF] font-extrabold uppercase tracking-wider"}, "Menu Bukuna"), React.createElement("div", {className: "flex items-center justify-between gap-2 mt-0.5"}, React.createElement("p", {className: "text-sm font-extrabold text-[#1E293B] truncate"}, user ? user.nama : 'Tamu Bukuna'), user && (
+            React.createElement("div", {className: "relative"}, React.createElement("button", {type: "button", onClick: () => setMenuOpen((prev) => !prev), "aria-label": "Menu lainnya", "aria-expanded": menuOpen, className: "w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-colors cursor-pointer"}, React.createElement(MoreVertical, {className: "w-6 h-6 stroke-[2.5]"})), menuOpen && (
+                React.createElement("div", {className: "absolute right-0 mt-2 w-64 rounded-2xl bg-white border-2 border-[#93C5FD] shadow-2xl py-2 z-50 text-[#1E293B] overflow-hidden"}, React.createElement("div", {className: "px-4 py-2.5 bg-[#E0F2FE]/70 border-b border-slate-200"}, React.createElement("p", {className: "text-xs text-[#1574FF] font-extrabold uppercase tracking-wider"}, "Menu Bukuna"), React.createElement("div", {className: "flex items-center justify-between gap-2 mt-0.5"}, React.createElement("p", {className: "text-sm font-extrabold text-[#1E293B] truncate"}, user ? user.nama : 'Mode Tamu (Pengunjung)'), user && (
                         React.createElement("span", {className: `px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0 ${badgeToneClass}`}, planShortLabel)
-                      ))), React.createElement(Link, {to: "/paket", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-extrabold bg-[#FF40E9]/10 text-[#C026D3] hover:bg-[#FF40E9] hover:text-white transition-colors border-b border-slate-100"}, React.createElement(Crown, {className: "w-4 h-4 text-[#FF40E9]"}), React.createElement("span", null, "Bukuna Premium")), isAdmin && (
+                      ))), !user && (
+                    React.createElement(Link, {to: "/masuk", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-extrabold bg-[#FFF200] text-[#1E293B] hover:bg-[#FEF08A] transition-colors border-b border-slate-200"}, React.createElement(LogIn, {className: "w-4 h-4 text-[#1574FF]"}), React.createElement("span", null, "Masuk / Daftar Akun"))
+                  ), React.createElement(Link, {to: "/paket", onClick: (e) =>
+                      handleProtectedNavClick(e, '/paket', 'paket Bukuna Premium'), className: "flex items-center gap-3 px-4 py-3 text-sm font-extrabold bg-[#FF40E9]/10 text-[#C026D3] hover:bg-[#FF40E9] hover:text-white transition-colors border-b border-slate-100"}, React.createElement(Crown, {className: "w-4 h-4 text-[#FF40E9]"}), React.createElement("span", null, "Bukuna Premium")), isAdmin && (
                     React.createElement(Link, {to: "/admin", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-extrabold bg-[#FF4817] text-white hover:bg-[#E0390B] transition-colors border-b border-white/15"}, React.createElement(ShieldCheck, {className: "w-4 h-4 text-[#FFF200]"}), React.createElement("span", null, "Dashboard Admin"))
-                  ), React.createElement(Link, {to: "/kuis", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-extrabold text-[#1574FF] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(Sparkles, {className: "w-4 h-4 text-[#FF4817]"}), React.createElement("span", null, "Main Kuis Interaktif")), React.createElement(Link, {to: "/tentang", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(Info, {className: "w-4 h-4 text-[#1574FF]"}), React.createElement("span", null, "Tentang Kami")), React.createElement(Link, {to: "/koleksi", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(BookOpen, {className: "w-4 h-4 text-[#00D614]"}), React.createElement("span", null, "Semua Cerita & Koleksi")), React.createElement(Link, {to: "/favorit", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(Heart, {className: "w-4 h-4 text-[#FF40E9]"}), React.createElement("span", null, "Cerita Favorit")), React.createElement(Link, {to: "/akun", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(User, {className: "w-4 h-4 text-[#1574FF]"}), React.createElement("span", null, "Profil & Riwayat Bacaan")), React.createElement(Link, {to: "/splash", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors border-t border-slate-100"}, React.createElement(Sparkles, {className: "w-4 h-4 text-[#FF4817]"}), React.createElement("span", null, "Lihat Splash Screen")), React.createElement("button", {type: "button", onClick: handleLogout, className: "w-full flex items-center gap-3 px-4 py-3 text-sm font-extrabold text-[#FF4817] hover:bg-[#FF4817] hover:text-white transition-colors border-t border-slate-100 cursor-pointer text-left"}, React.createElement(LogOut, {className: "w-4 h-4"}), React.createElement("span", null, user ? 'Keluar Akun' : 'Masuk / Daftar')))
+                  ), React.createElement(Link, {to: "/kuis", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-extrabold text-[#1574FF] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(Sparkles, {className: "w-4 h-4 text-[#FF4817]"}), React.createElement("span", null, "Main Kuis Interaktif")), React.createElement(Link, {to: "/tentang", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(Info, {className: "w-4 h-4 text-[#1574FF]"}), React.createElement("span", null, "Tentang Kami")), React.createElement(Link, {to: "/koleksi", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(BookOpen, {className: "w-4 h-4 text-[#00D614]"}), React.createElement("span", null, "Semua Cerita &amp; Koleksi")), React.createElement(Link, {to: "/favorit", onClick: (e) =>
+                      handleProtectedNavClick(e, '/favorit', 'Cerita Favorit'), className: "flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(Heart, {className: "w-4 h-4 text-[#FF40E9]"}), React.createElement("span", null, "Cerita Favorit")), React.createElement(Link, {to: "/akun", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(User, {className: "w-4 h-4 text-[#1574FF]"}), React.createElement("span", null, "Profil &amp; Riwayat Bacaan")), user && (
+                    React.createElement("button", {type: "button", onClick: handleLogout, className: "w-full flex items-center gap-3 px-4 py-3 text-sm font-extrabold text-[#FF4817] hover:bg-[#FF4817] hover:text-white transition-colors border-t border-slate-100 cursor-pointer text-left"}, React.createElement(LogOut, {className: "w-4 h-4"}), React.createElement("span", null, "Keluar Akun"))
+                  ))
               ))
           ))))
   );
 }
-
 
 return { Header };
 })();
@@ -10638,7 +10752,7 @@ function ParentReviewsSection({ storyId, storyTitle = '' }) {
             ), React.createElement("div", null, React.createElement("label", {htmlFor: `parent-review-textarea-${storyId}`, className: "sub-form-label block text-[#1E293B] font-bold mb-1.5 pl-1"}, "Tulis Catatan atau Ulasan Orang Tua"), React.createElement("textarea", {id: `parent-review-textarea-${storyId}`, name: "parentReviewComment", rows: 3, maxLength: 1000, value: commentText, onChange: (e) => setCommentText(e.target.value), placeholder: "Contoh: Anak saya senang sekali dengan tokohnya. Kami berdiskusi tentang pentingnya sikap jujur dan berani menolong teman...", className: "w-full rounded-[22px] bg-white text-[#1E293B] placeholder:text-slate-400 font-bold text-sm sm:text-base p-4 border-2 border-[#DBEAFE] focus:border-[#1574FF] focus:outline-none shadow-inner transition-colors"})), React.createElement("div", {className: "flex flex-wrap items-center justify-between gap-2 pt-1"}, React.createElement("span", {className: "sub-help text-[#64748B] pl-1"}, commentText.length, "/1000 karakter"), React.createElement("button", {type: "submit", disabled: submitting, className: "min-h-[48px] px-6 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390B] text-white font-heading font-extrabold text-sm sm:text-base shadow-md inline-flex items-center gap-2 transition-all cursor-pointer"}, React.createElement(Send, {className: "w-4 h-4"}), React.createElement("span", null, submitting ? 'Mengirim Ulasan...' : 'Kirim Ulasan'))))
         ) : (
           /* Kartu Ramah Jika User Belum Login */
-          React.createElement("div", {className: "bg-[#E0F2FE] border-2 border-[#93C5FD] rounded-[26px] p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left shadow-sm"}, React.createElement("div", {className: "flex flex-col sm:flex-row items-center gap-3.5"}, React.createElement("div", {className: "w-12 h-12 rounded-2xl bg-[#1574FF] text-white flex items-center justify-center shrink-0"}, React.createElement(ShieldCheck, {className: "w-6 h-6"})), React.createElement("div", null, React.createElement("h3", {className: "font-heading font-extrabold text-lg text-[#1574FF]"}, "Ingin Menulis Catatan &amp; Ulasan Orang Tua?"), React.createElement("p", {className: "sub-help text-[#334155] mt-0.5"}, "Silakan masuk ke akun Guru atau Orang Tua terlebih dahulu untuk membagikan rating, kesan membaca, atau membalas diskusi bersama pendamping lain."))), React.createElement(Link, {to: "/masuk", className: "min-h-[46px] px-6 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390B] text-white font-heading font-extrabold text-sm inline-flex items-center gap-2 shrink-0 shadow-md transition-all"}, React.createElement(LogIn, {className: "w-4 h-4"}), React.createElement("span", null, "Masuk Akun")))
+          React.createElement("div", {className: "bg-[#E0F2FE] border-2 border-[#93C5FD] rounded-[26px] p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left shadow-sm"}, React.createElement("div", {className: "flex flex-col sm:flex-row items-center gap-3.5"}, React.createElement("div", {className: "w-12 h-12 rounded-2xl bg-[#1574FF] text-white flex items-center justify-center shrink-0"}, React.createElement(ShieldCheck, {className: "w-6 h-6"})), React.createElement("div", null, React.createElement("h3", {className: "font-heading font-extrabold text-lg text-[#1574FF]"}, "Ingin Menulis Catatan &amp; Ulasan Orang Tua?"), React.createElement("p", {className: "sub-help text-[#334155] mt-0.5"}, "Silakan masuk ke akun Guru atau Orang Tua terlebih dahulu untuk membagikan rating, kesan membaca, atau membalas diskusi bersama pendamping lain."))), React.createElement("div", {className: "flex flex-wrap items-center justify-center gap-2 shrink-0"}, React.createElement(Link, {to: "/masuk", className: "min-h-[44px] px-5 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390B] text-white font-heading font-extrabold text-sm inline-flex items-center gap-2 shadow-md transition-all"}, React.createElement(LogIn, {className: "w-4 h-4"}), React.createElement("span", null, "Masuk")), React.createElement(Link, {to: "/daftar", className: "min-h-[44px] px-5 py-2 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-extrabold text-sm inline-flex items-center gap-2 shadow-md transition-all"}, React.createElement("span", null, "Daftar Akun"))))
         )), React.createElement("div", {className: "mt-6"}, loading ? (
           /* Indikator Loading */
           React.createElement("div", {role: "status", "aria-live": "polite", className: "py-10 px-4 text-center bg-[#F8FAFC] rounded-[26px] border border-[#DBEAFE] animate-pulse"}, React.createElement(Sparkles, {className: "w-9 h-9 text-[#1574FF] mx-auto mb-2"}), React.createElement("p", {className: "font-heading font-bold text-base text-[#1574FF]"}, "Memuat catatan &amp; ulasan orang tua..."))
@@ -10662,15 +10776,13 @@ function ParentReviewsSection({ storyId, storyTitle = '' }) {
                                   ? 'fill-[#FFF200] text-[#FF4817]'
                                   : 'text-slate-300'
                               }`})
-                          ))), user && (
-                          React.createElement("button", {type: "button", onClick: () => handleOpenReplyForm(item.id), "aria-expanded": isReplyingHere, className: `min-h-[36px] px-3.5 py-1 rounded-full font-heading font-extrabold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                              isReplyingHere
-                                ? 'bg-[#FFF200] text-[#1E293B] border border-[#FF4817]'
-                                : 'bg-[#1574FF] hover:bg-[#0D5EDB] text-white shadow-sm'
-                            }`}, React.createElement(RotateCcw, {className: "w-3.5 h-3.5"}), React.createElement("span", null, isReplyingHere
-                                ? 'Batal Balas'
-                                : `Balas${replies.length > 0 ? ` (${replies.length})` : ''}`))
-                        ), isOwner && (
+                          ))), React.createElement("button", {type: "button", onClick: () => handleOpenReplyForm(item.id), "aria-expanded": Boolean(user && isReplyingHere), className: `min-h-[36px] px-3.5 py-1 rounded-full font-heading font-extrabold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                            user && isReplyingHere
+                              ? 'bg-[#FFF200] text-[#1E293B] border border-[#FF4817]'
+                              : 'bg-[#1574FF] hover:bg-[#0D5EDB] text-white shadow-sm'
+                          }`}, React.createElement(RotateCcw, {className: "w-3.5 h-3.5"}), React.createElement("span", null, user && isReplyingHere
+                              ? 'Batal Balas'
+                              : `Balas${replies.length > 0 ? ` (${replies.length})` : ''}`)), isOwner && (
                           React.createElement("button", {type: "button", onClick: () => handleDeleteCommentOrReply(item), disabled: deletingId === item.id, "aria-label": "Hapus ulasan saya", className: "min-h-[36px] px-3 py-1 rounded-full bg-red-50 hover:bg-red-100 border border-red-300 text-red-600 font-bold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"}, React.createElement(Trash2, {className: "w-3.5 h-3.5"}), React.createElement("span", null, deletingId === item.id ? 'Menghapus...' : 'Hapus'))
                         ))), React.createElement("p", {className: "sub-body text-[#334155] pl-0 sm:pl-12"}, item.comment)), (replies.length > 0 || (user && isReplyingHere)) && (
                     React.createElement("div", {className: "pl-5 sm:pl-10 space-y-2.5"}, replies.map((reply) => {
@@ -12629,13 +12741,12 @@ const { AuthChoicePage } = (function() {
 
 
 /**
- * Halaman 2: Pilih Masuk / Daftar (sesuai File 1 Halaman 1 kiri)
- * Logo bulat di tengah, dua tombol besar: "Masuk" dan "Daftar".
- * Tombol "Masuk Cepat sebagai Akun Demo" HANYA ditampilkan jika berada di Mode Demo.
+ * Halaman 2: Pilih Masuk / Daftar / Jelajahi sebagai Tamu
+ * - Logo resmi di tengah, tombol "Masuk", "Daftar", serta opsi ramah "Masuk sebagai Tamu (Jelajahi Dulu)".
  */
 function AuthChoicePage() {
   const navigate = useNavigate();
-  const { loginDemo, isDemoMode } = useBukuna();
+  const { loginDemo, isDemoMode, showToast } = useBukuna();
 
   const handleQuickDemo = () => {
     const res = loginDemo();
@@ -12644,10 +12755,17 @@ function AuthChoicePage() {
     }
   };
 
+  const handleEnterAsGuest = () => {
+    if (showToast) {
+      showToast('Selamat menjelajahi cerita & kuis Bukuna sebagai Tamu!');
+    }
+    navigate('/beranda');
+  };
+
   return (
-    React.createElement("main", {className: "bukuna-doodle-bg min-h-screen w-full flex flex-col items-center justify-center px-5 py-10"}, React.createElement("div", {className: "w-full max-w-md bg-white border-2 border-[#DBEAFE] rounded-[32px] p-7 sm:p-10 shadow-xl flex flex-col items-center text-center"}, React.createElement("div", {className: "flex flex-col items-center justify-center mb-6"}, React.createElement(Logo, {size: "choice"})), React.createElement("h1", {className: "font-heading text-2xl sm:text-3xl font-extrabold text-[#1574FF]"}, "Selamat Datang di Bukuna!"), React.createElement("p", {className: "sub-section mt-2 text-[#475569]"}, "Platform cerita anak digital yang seru, mendidik, dan aman untuk mendampingi belajar di sekolah maupun di rumah."), React.createElement("div", {className: "w-full mt-8 flex flex-col gap-4"}, React.createElement("button", {type: "button", onClick: () => navigate('/masuk'), className: "w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-bold text-lg tracking-wide shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2.5 cursor-pointer"}, React.createElement(LogIn, {className: "w-5 h-5"}), React.createElement("span", null, "MASUK")), React.createElement("button", {type: "button", onClick: () => navigate('/daftar'), className: "w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-extrabold text-lg tracking-wide shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2.5 cursor-pointer"}, React.createElement(UserPlus, {className: "w-5 h-5"}), React.createElement("span", null, "DAFTAR"))), React.createElement("div", {className: "w-full mt-6 pt-5 border-t border-slate-100"}, isDemoMode && (
+    React.createElement("main", {className: "bukuna-doodle-bg min-h-screen w-full flex flex-col items-center justify-center px-5 py-10"}, React.createElement("div", {className: "w-full max-w-md bg-white border-2 border-[#DBEAFE] rounded-[32px] p-7 sm:p-10 shadow-xl flex flex-col items-center text-center"}, React.createElement("div", {className: "flex flex-col items-center justify-center mb-6"}, React.createElement(Logo, {size: "choice"})), React.createElement("h1", {className: "font-heading text-2xl sm:text-3xl font-extrabold text-[#1574FF]"}, "Selamat Datang di Bukuna!"), React.createElement("p", {className: "sub-section mt-2 text-[#475569]"}, "Platform cerita anak digital yang seru, mendidik, dan aman untuk mendampingi belajar di sekolah maupun di rumah."), React.createElement("div", {className: "w-full mt-7 flex flex-col gap-3.5"}, React.createElement("button", {type: "button", onClick: () => navigate('/masuk'), className: "w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-bold text-lg tracking-wide shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2.5 cursor-pointer"}, React.createElement(LogIn, {className: "w-5 h-5"}), React.createElement("span", null, "MASUK")), React.createElement("button", {type: "button", onClick: () => navigate('/daftar'), className: "w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-extrabold text-lg tracking-wide shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2.5 cursor-pointer"}, React.createElement(UserPlus, {className: "w-5 h-5"}), React.createElement("span", null, "DAFTAR")), React.createElement("button", {type: "button", onClick: handleEnterAsGuest, className: "w-full min-h-[50px] py-3 px-5 rounded-full bg-[#FFF200] hover:bg-[#FEF08A] text-[#1E293B] border-2 border-[#1574FF] font-heading font-extrabold text-sm sm:text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"}, React.createElement(BookOpen, {className: "w-5 h-5 text-[#1574FF] shrink-0"}), React.createElement("span", null, "Masuk sebagai Tamu (Jelajahi Dulu)"))), React.createElement("div", {className: "w-full mt-6 pt-5 border-t border-slate-100"}, isDemoMode && (
             React.createElement("button", {type: "button", onClick: handleQuickDemo, className: "w-full mb-4 min-h-[46px] py-2.5 px-4 rounded-2xl bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] text-sm font-bold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"}, React.createElement(Sparkles, {className: "w-4 h-4"}), React.createElement("span", null, "Masuk Cepat sebagai Akun Demo (Bukuna Study)"))
-          ), React.createElement("div", {className: "flex items-center justify-center gap-4 text-xs text-[#475569] font-semibold"}, React.createElement(Link, {to: "/beranda", className: "hover:text-[#1574FF] underline"}, "Lihat Beranda Langsung"), React.createElement("span", null, "•"), React.createElement(Link, {to: "/tentang", className: "hover:text-[#1574FF] underline"}, "Tentang Bukuna")))))
+          ), React.createElement("div", {className: "flex items-center justify-center gap-4 text-xs text-[#475569] font-semibold"}, React.createElement(Link, {to: "/tentang", className: "hover:text-[#1574FF] underline"}, "Tentang Bukuna"), React.createElement("span", null, "•"), React.createElement(Link, {to: "/kuis", className: "hover:text-[#1574FF] underline"}, "Coba Kuis Anak")))))
   );
 }
 
@@ -12679,6 +12797,7 @@ function LoginPage() {
     requestPasswordReset,
     isPasswordRecovery,
     confirmNewPassword,
+    showToast,
   } = useBukuna();
 
   const [email, setEmail] = useState('');
@@ -12711,8 +12830,8 @@ function LoginPage() {
       return;
     }
 
-    if (password.length < 8) {
-      setError('Kata Sandi minimal terdiri dari 8 karakter.');
+    if (password.length < 6) {
+      setError('Password minimal terdiri dari 6 karakter.');
       return;
     }
 
@@ -12767,8 +12886,8 @@ function LoginPage() {
     setError('');
     setInfoMessage('');
 
-    if (!newPassword || newPassword.length < 8) {
-      setError('Kata Sandi baru minimal terdiri dari 8 karakter.');
+    if (!newPassword || newPassword.length < 6) {
+      setError('Kata Sandi baru minimal terdiri dari 6 karakter.');
       return;
     }
 
@@ -12808,7 +12927,7 @@ function LoginPage() {
               : forgotMode
               ? 'Lupa Kata Sandi'
               : 'Masuk ke Bukuna'), React.createElement("p", {className: "sub-section mt-1 text-[#475569]"}, isPasswordRecovery
-              ? 'Masukkan kata sandi baru (minimal 8 karakter) untuk akun BUKUNA Anda'
+              ? 'Masukkan kata sandi baru (minimal 6 karakter) untuk akun BUKUNA Anda'
               : forgotMode
               ? 'Masukkan alamat email akun Anda, kami akan mengirimkan tautan untuk mengatur ulang kata sandi'
               : 'Masukkan email dan kata sandi akun Guru atau Orang Tua untuk mulai membaca cerita seru')), error && (
@@ -12817,7 +12936,7 @@ function LoginPage() {
           React.createElement("div", {role: "status", className: "sub-help mt-5 p-3.5 rounded-2xl bg-[#DCFCE7] border-2 border-[#86EFAC] text-[#065F46] flex items-start gap-2.5 text-left"}, React.createElement(CheckCircle2, {className: "w-5 h-5 text-[#00D614] shrink-0 mt-0.5"}), React.createElement("span", null, infoMessage))
         ), isPasswordRecovery ? (
           /* Form Pengaturan Kata Sandi Baru dari Tautan Email */
-          React.createElement("form", {onSubmit: handleRecoveryNewPassword, noValidate: true, className: "mt-6 flex flex-col gap-4 w-full"}, React.createElement(TextInput, {id: "recovery-new-password", name: "newPassword", label: "Kata Sandi Baru", type: "password", inputMode: "text", autoComplete: "new-password", value: newPassword, onChange: (e) => setNewPassword(e.target.value), placeholder: "Minimal 8 karakter", icon: Lock, showPasswordToggle: true}), React.createElement("button", {type: "submit", disabled: isSubmitting, className: "mt-2 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"}, isSubmitting ? 'MENYIMPAN...' : 'SIMPAN KATA SANDI BARU'))
+          React.createElement("form", {onSubmit: handleRecoveryNewPassword, noValidate: true, className: "mt-6 flex flex-col gap-4 w-full"}, React.createElement(TextInput, {id: "recovery-new-password", name: "newPassword", label: "Kata Sandi Baru", type: "password", inputMode: "text", autoComplete: "new-password", value: newPassword, onChange: (e) => setNewPassword(e.target.value), placeholder: "Minimal 6 karakter", icon: Lock, showPasswordToggle: true}), React.createElement("button", {type: "submit", disabled: isSubmitting, className: "mt-2 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"}, isSubmitting ? 'MENYIMPAN...' : 'SIMPAN KATA SANDI BARU'))
         ) : forgotMode ? (
           /* Form Lupa Kata Sandi */
           React.createElement("form", {onSubmit: handleForgotPasswordSubmit, noValidate: true, className: "mt-6 flex flex-col gap-4 w-full"}, React.createElement(TextInput, {id: "reset-email", name: "email", label: "Alamat Email Terdaftar", type: "email", inputMode: "email", autoComplete: "email", value: email, onChange: (e) => setEmail(e.target.value), placeholder: "nama@email.com", icon: Mail}), React.createElement("button", {type: "submit", disabled: isSubmitting, className: "mt-2 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"}, isSubmitting ? 'MENGIRIM TAUTAN...' : 'KIRIM TAUTAN RESET'), React.createElement("button", {type: "button", onClick: () => {
@@ -12827,12 +12946,17 @@ function LoginPage() {
               }, className: "w-full min-h-[44px] py-2 text-center text-sm font-bold text-[#1574FF] hover:underline cursor-pointer"}, "Kembali ke Halaman Masuk"))
         ) : (
           /* Form Masuk Utama */
-          React.createElement("form", {onSubmit: validateAndSubmit, noValidate: true, className: "mt-6 flex flex-col gap-4 w-full"}, React.createElement(TextInput, {id: "login-email", name: "email", label: "Alamat Email", type: "email", inputMode: "email", autoComplete: "email", value: email, onChange: (e) => setEmail(e.target.value), placeholder: "nama@email.com", icon: Mail}), React.createElement("div", null, React.createElement(TextInput, {id: "login-password", name: "password", label: "Kata Sandi (Password)", type: "password", inputMode: "text", autoComplete: "current-password", value: password, onChange: (e) => setPassword(e.target.value), placeholder: "Minimal 8 karakter", icon: Lock, showPasswordToggle: true}), React.createElement("div", {className: "mt-1.5 flex justify-end"}, React.createElement("button", {type: "button", onClick: () => {
+          React.createElement("form", {onSubmit: validateAndSubmit, noValidate: true, className: "mt-6 flex flex-col gap-4 w-full"}, React.createElement(TextInput, {id: "login-email", name: "email", label: "Alamat Email", type: "email", inputMode: "email", autoComplete: "email", value: email, onChange: (e) => setEmail(e.target.value), placeholder: "nama@email.com", icon: Mail}), React.createElement("div", null, React.createElement(TextInput, {id: "login-password", name: "password", label: "Kata Sandi (Password)", type: "password", inputMode: "text", autoComplete: "current-password", value: password, onChange: (e) => setPassword(e.target.value), placeholder: "Minimal 6 karakter", icon: Lock, showPasswordToggle: true}), React.createElement("div", {className: "mt-1.5 flex justify-end"}, React.createElement("button", {type: "button", onClick: () => {
                     setForgotMode(true);
                     setError('');
                     setInfoMessage('');
                   }, className: "text-xs font-extrabold text-[#1574FF] hover:underline cursor-pointer py-1 px-1"}, "Lupa kata sandi?"))), React.createElement("button", {type: "submit", disabled: isSubmitting, className: "mt-1 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"}, isSubmitting ? 'MEMPROSES...' : 'MASUK'))
-        ), React.createElement("div", {className: "mt-6 text-center text-sm text-[#475569]"}, "Belum punya akun?", ' ', React.createElement(Link, {to: "/daftar", className: "font-extrabold text-[#1574FF] hover:underline"}, "Daftar Sekarang")), isDemoMode && (
+        ), React.createElement("div", {className: "mt-5 pt-4 border-t border-slate-100 flex flex-col gap-3"}, React.createElement("button", {type: "button", onClick: () => {
+              if (showToast) {
+                showToast('Selamat menjelajahi cerita & kuis Bukuna sebagai Tamu!');
+              }
+              navigate('/beranda');
+            }, className: "w-full min-h-[48px] py-2.5 px-5 rounded-full bg-[#FFF200] hover:bg-[#FEF08A] text-[#1E293B] border-2 border-[#1574FF] font-heading font-extrabold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"}, React.createElement(BookOpen, {className: "w-4 h-4 text-[#1574FF] shrink-0"}), React.createElement("span", null, "Masuk sebagai Tamu (Jelajahi Dulu)")), React.createElement("div", {className: "text-center text-sm text-[#475569]"}, "Belum punya akun?", ' ', React.createElement(Link, {to: "/daftar", className: "font-extrabold text-[#1574FF] hover:underline"}, "Daftar Sekarang"))), isDemoMode && (
           React.createElement("div", {className: "mt-3 text-center"}, React.createElement("button", {type: "button", onClick: () => {
                 const res = loginDemo();
                 if (res && res.ok) {
@@ -12856,31 +12980,27 @@ const { RegisterPage } = (function() {
 
 
 /**
- * Halaman 4: Daftar (sesuai File 1 Halaman 2)
- * - Menggunakan komponen reusable <TextInput /> di level atas (Nama Akun, Email, Password)
- * - Validasi: email valid, kata sandi minimal 8 karakter
- * - Keterangan bahwa akun ditujukan untuk guru dan orang tua, bukan anak
- * - Kotak centang wajib "Saya menyetujui Kebijakan BUKUNA"
+ * Halaman 4: Daftar Akun Baru (Ringkas & Ramah)
+ * - Hanya meminta Nama Lengkap, Email, dan Password (minimal 6 karakter).
+ * - Setelah signUp Supabase berhasil, langsung auto-login dan mengarahkan ke /beranda.
  */
 function RegisterPage() {
   const navigate = useNavigate();
-  const { register } = useBukuna();
+  const { register, showToast } = useBukuna();
 
   const [nama, setNama] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [agreedPolicy, setAgreedPolicy] = useState(false);
   const [error, setError] = useState('');
-  const [confirmationMessage, setConfirmationMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setConfirmationMessage('');
 
-    if (!nama.trim() || nama.trim().length < 2) {
-      setError('Mohon isi Nama Akun minimal 2 karakter.');
+    const cleanName = nama.trim();
+    if (!cleanName || cleanName.length < 2) {
+      setError('Mohon isi Nama Lengkap minimal 2 karakter.');
       return;
     }
 
@@ -12896,47 +13016,41 @@ function RegisterPage() {
       return;
     }
 
-    if (!password || password.length < 8) {
-      setError('Kata Sandi minimal terdiri dari 8 karakter agar akunmu aman.');
-      return;
-    }
-
-    if (!agreedPolicy) {
-      setError('Mohon centang persetujuan "Saya menyetujui Kebijakan BUKUNA" terlebih dahulu.');
+    if (!password || password.length < 6) {
+      setError('Password minimal terdiri dari 6 karakter.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const res = await register({ nama: nama.trim(), email: trimmedEmail, password });
+      const res = await register({
+        nama: cleanName,
+        email: trimmedEmail,
+        password,
+      });
       if (!res || !res.ok) {
-        setError((res && res.error) || 'Pendaftaran belum berhasil. Silakan coba lagi.');
-        return;
-      }
-
-      if (res.needsEmailConfirmation) {
-        setConfirmationMessage(
-          res.message ||
-            `Pendaftaran berhasil! Silakan periksa kotak masuk email ${trimmedEmail} untuk mengonfirmasi akun Anda sebelum masuk.`
+        setError(
+          (res && res.error) || 'Pendaftaran belum berhasil. Silakan coba lagi.'
         );
         return;
       }
 
-      navigate('/beranda');
+      // Langsung arahkan ke /beranda (auto-login) tanpa menahan di layar tunggu verifikasi email
+      navigate('/beranda', { replace: true });
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    React.createElement("main", {className: "bukuna-doodle-bg min-h-screen w-full flex flex-col items-center justify-center px-4 sm:px-6 py-8"}, React.createElement("div", {className: "w-full max-w-md bg-white border-2 border-[#DBEAFE] rounded-[32px] px-5 sm:px-8 py-6 sm:py-8 shadow-xl"}, React.createElement("div", {className: "flex items-center justify-between mb-2"}, React.createElement("button", {type: "button", onClick: () => navigate('/auth'), className: "inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-sm font-bold text-[#1574FF] transition-colors cursor-pointer"}, React.createElement(ArrowLeft, {className: "w-4 h-4"}), React.createElement("span", null, "Kembali"))), React.createElement("div", {className: "flex flex-col items-center text-center"}, React.createElement(Logo, {size: "auth", className: "mb-4"}), React.createElement("h1", {className: "font-heading text-2xl sm:text-3xl font-extrabold text-[#1574FF]"}, "Daftar Akun Baru"), React.createElement("p", {className: "sub-section mt-1 text-[#475569]"}, "Buat akun untuk menyimpan koleksi dan cerita favorit pilihanmu")), React.createElement("div", {className: "mt-4 rounded-2xl bg-[#E0F2FE] border border-[#93C5FD] p-3.5 flex items-start gap-2.5 text-left"}, React.createElement(ShieldCheck, {className: "w-5 h-5 text-[#1574FF] shrink-0 mt-0.5"}), React.createElement("p", {className: "sub-help text-[#334155]"}, "Akun ditujukan untuk ", React.createElement("strong", {className: "text-[#1574FF]"}, "guru dan orang tua"), ", bukan anak. Pendamping dewasa mengelola akun untuk membacakan cerita bersama anak.")), error && (
+    React.createElement("main", {className: "bukuna-doodle-bg min-h-screen w-full flex flex-col items-center justify-center px-4 sm:px-6 py-8"}, React.createElement("div", {className: "w-full max-w-md bg-white border-2 border-[#DBEAFE] rounded-[32px] px-5 sm:px-8 py-6 sm:py-8 shadow-xl"}, React.createElement("div", {className: "flex items-center justify-between mb-2"}, React.createElement("button", {type: "button", onClick: () => navigate('/auth'), className: "inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-sm font-bold text-[#1574FF] transition-colors cursor-pointer"}, React.createElement(ArrowLeft, {className: "w-4 h-4"}), React.createElement("span", null, "Kembali"))), React.createElement("div", {className: "flex flex-col items-center text-center"}, React.createElement(Logo, {size: "auth", className: "mb-4"}), React.createElement("h1", {className: "font-heading text-2xl sm:text-3xl font-extrabold text-[#1574FF]"}, "Daftar Akun Baru"), React.createElement("p", {className: "sub-section mt-1 text-[#475569]"}, "Daftar cepat untuk menyimpan favorit, koleksi, dan membuat cerita sendiri")), error && (
           React.createElement("div", {role: "alert", className: "sub-help mt-4 p-3.5 rounded-2xl bg-[#FEE2E2] border-2 border-[#FCA5A5] text-[#B91C1C] flex items-start gap-2.5 text-left"}, React.createElement(AlertCircle, {className: "w-5 h-5 text-[#DC2626] shrink-0 mt-0.5"}), React.createElement("span", null, error))
-        ), confirmationMessage ? (
-          React.createElement("div", {className: "mt-5 p-5 rounded-3xl bg-[#F0FDF4] border-2 border-[#86EFAC] text-center space-y-4"}, React.createElement(CheckCircle2, {className: "w-12 h-12 text-[#00D614] mx-auto"}), React.createElement("h2", {className: "font-heading font-extrabold text-xl text-[#1574FF]"}, "Cek Email Konfirmasi Anda"), React.createElement("p", {className: "sub-section text-[#334155]"}, confirmationMessage), React.createElement("button", {type: "button", onClick: () => navigate('/masuk'), className: "w-full min-h-[50px] py-3 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-base shadow-lg cursor-pointer"}, "Ke Halaman Masuk"))
-        ) : (
-          /* Form Daftar menggunakan komponen reusable TextInput */
-          React.createElement("form", {onSubmit: handleSubmit, noValidate: true, className: "mt-5 flex flex-col gap-4 w-full"}, React.createElement(TextInput, {id: "reg-nama", name: "nama", label: "Nama Akun", type: "text", inputMode: "text", autoComplete: "name", value: nama, onChange: (e) => setNama(e.target.value), placeholder: "Contoh: Ibu Guru Rini", icon: User}), React.createElement(TextInput, {id: "reg-email", name: "email", label: "Alamat Email", type: "email", inputMode: "email", autoComplete: "email", value: email, onChange: (e) => setEmail(e.target.value), placeholder: "nama@email.com", icon: Mail}), React.createElement(TextInput, {id: "reg-password", name: "password", label: "Kata Sandi (Password)", type: "password", inputMode: "text", autoComplete: "new-password", value: password, onChange: (e) => setPassword(e.target.value), placeholder: "Minimal 8 karakter", icon: Lock, showPasswordToggle: true}), React.createElement("label", {htmlFor: "reg-policy-checkbox", className: "mt-1 flex items-start gap-3 p-3 rounded-2xl bg-[#F8FAFC] hover:bg-[#E0F2FE] border border-[#DBEAFE] cursor-pointer select-none text-left transition-colors"}, React.createElement("input", {id: "reg-policy-checkbox", name: "agreedPolicy", type: "checkbox", checked: agreedPolicy, onChange: (e) => setAgreedPolicy(e.target.checked), className: "mt-0.5 w-5 h-5 rounded accent-[#1574FF] shrink-0 cursor-pointer"}), React.createElement("span", {className: "sub-help text-[#334155]"}, "Saya adalah guru atau orang tua/wali dan", ' ', React.createElement("strong", {className: "text-[#1574FF]"}, "Saya menyetujui Kebijakan BUKUNA"), ".")), React.createElement("button", {type: "submit", disabled: isSubmitting, className: "mt-1 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"}, isSubmitting ? 'MENDAFTARKAN...' : 'DAFTAR'))
-        ), React.createElement("div", {className: "mt-6 text-center text-sm text-[#475569]"}, "Sudah punya akun?", ' ', React.createElement(Link, {to: "/masuk", className: "font-extrabold text-[#1574FF] hover:underline"}, "Masuk di sini"))))
+        ), React.createElement("form", {onSubmit: handleSubmit, noValidate: true, className: "mt-5 flex flex-col gap-4 w-full"}, React.createElement(TextInput, {id: "reg-nama", name: "nama", label: "Nama Lengkap", type: "text", inputMode: "text", autoComplete: "name", value: nama, onChange: (e) => setNama(e.target.value), placeholder: "Contoh: Ibu Rini Susanti", icon: User}), React.createElement(TextInput, {id: "reg-email", name: "email", label: "Email", type: "email", inputMode: "email", autoComplete: "email", value: email, onChange: (e) => setEmail(e.target.value), placeholder: "nama@email.com", icon: Mail}), React.createElement(TextInput, {id: "reg-password", name: "password", label: "Password", type: "password", inputMode: "text", autoComplete: "new-password", value: password, onChange: (e) => setPassword(e.target.value), placeholder: "Minimal 6 karakter", icon: Lock, showPasswordToggle: true}), React.createElement("button", {type: "submit", disabled: isSubmitting, className: "mt-2 w-full min-h-[52px] py-3.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-lg tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer"}, isSubmitting ? 'MENDAFTARKAN...' : 'DAFTAR & MULAI BACA')), React.createElement("div", {className: "mt-5 pt-4 border-t border-slate-100 flex flex-col gap-3"}, React.createElement("button", {type: "button", onClick: () => {
+              if (showToast) {
+                showToast('Selamat menjelajahi cerita & kuis Bukuna sebagai Tamu!');
+              }
+              navigate('/beranda');
+            }, className: "w-full min-h-[46px] py-2.5 px-5 rounded-full bg-[#FFF200] hover:bg-[#FEF08A] text-[#1E293B] border-2 border-[#1574FF] font-heading font-extrabold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"}, React.createElement(BookOpen, {className: "w-4 h-4 text-[#1574FF] shrink-0"}), React.createElement("span", null, "Masuk sebagai Tamu (Jelajahi Dulu)")), React.createElement("div", {className: "text-center text-sm text-[#475569]"}, "Sudah punya akun?", ' ', React.createElement(Link, {to: "/masuk", className: "font-extrabold text-[#1574FF] hover:underline"}, "Masuk di sini")))))
   );
 }
 
@@ -13180,6 +13294,7 @@ function CollectionPage() {
     removeStoryFromCollection,
     isInCollection,
     showToast,
+    requireAuth,
   } = useBukuna();
   const [activeTab, setActiveTab] = useState('semua'); // 'semua' | 'koleksi'
   const [selectedCategory, setSelectedCategory] = useState('Semua Cerita');
@@ -13275,6 +13390,9 @@ function CollectionPage() {
   };
 
   const handleCreateStory = () => {
+    if (!user && requireAuth && !requireAuth('fitur Buat Cerita Sendiri')) {
+      return;
+    }
     try {
       sessionStorage.removeItem('bukuna_working_draft_id_v1');
     } catch {
@@ -13350,11 +13468,19 @@ function CollectionPage() {
                 policyAgreed
                   ? 'bg-[#DCFCE7] border-[#00D614] text-[#15803D] hover:bg-[#BBF7D0]'
                   : 'bg-[#FFF200] border-[#FF4817] text-[#1E293B] hover:bg-[#FEF08A]'
-              }`}, React.createElement(ShieldCheck, {className: "w-4 h-4"}), React.createElement("span", null, "Aturan &amp; Panduan Membaca (Policy)")), React.createElement("button", {type: "button", onClick: handleCreateStory, className: "min-h-[44px] px-4 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390B] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-all cursor-pointer"}, React.createElement(Plus, {className: "w-4 h-4"}), React.createElement("span", null, "Buat Cerita")), React.createElement("button", {type: "button", onClick: () => navigate('/cerita-saya'), className: "min-h-[44px] px-4 py-2 rounded-full bg-[#93C5FD] hover:bg-[#60A5FA] text-[#1E293B] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"}, React.createElement(Edit3, {className: "w-4 h-4"}), React.createElement("span", null, "Cerita Saya (", myStories.length, ")")), React.createElement("div", {className: "inline-flex rounded-full bg-white p-1 border-2 border-[#DBEAFE] shadow-sm gap-1"}, React.createElement("button", {type: "button", onClick: () => setActiveTab('semua'), className: `min-h-[40px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
+              }`}, React.createElement(ShieldCheck, {className: "w-4 h-4"}), React.createElement("span", null, "Aturan &amp; Panduan Membaca (Policy)")), React.createElement("button", {type: "button", onClick: handleCreateStory, className: "min-h-[44px] px-4 py-2 rounded-full bg-[#FF4817] hover:bg-[#E0390B] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-md transition-all cursor-pointer"}, React.createElement(Plus, {className: "w-4 h-4"}), React.createElement("span", null, "Buat Cerita")), React.createElement("button", {type: "button", onClick: () => {
+                if (!user && requireAuth && !requireAuth('Cerita Saya')) return;
+                navigate('/cerita-saya');
+              }, className: "min-h-[44px] px-4 py-2 rounded-full bg-[#93C5FD] hover:bg-[#60A5FA] text-[#1E293B] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"}, React.createElement(Edit3, {className: "w-4 h-4"}), React.createElement("span", null, "Cerita Saya (", myStories.length, ")")), React.createElement("div", {className: "inline-flex rounded-full bg-white p-1 border-2 border-[#DBEAFE] shadow-sm gap-1"}, React.createElement("button", {type: "button", onClick: () => setActiveTab('semua'), className: `min-h-[40px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
                   activeTab === 'semua'
                     ? 'bg-[#FB923C] text-white shadow-sm'
                     : 'bg-[#E2E8F0] text-[#1E293B] hover:bg-slate-300'
-                }`}, React.createElement(BookOpen, {className: "w-4 h-4"}), React.createElement("span", null, "Semua (", stories.length, ")")), React.createElement("button", {type: "button", onClick: () => setActiveTab('koleksi'), className: `min-h-[40px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
+                }`}, React.createElement(BookOpen, {className: "w-4 h-4"}), React.createElement("span", null, "Semua (", stories.length, ")")), React.createElement("button", {type: "button", onClick: () => {
+                  if (!user && requireAuth && !requireAuth('Koleksi Cerita')) {
+                    return;
+                  }
+                  setActiveTab('koleksi');
+                }, className: `min-h-[40px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
                   activeTab === 'koleksi'
                     ? 'bg-[#FB923C] text-white shadow-sm'
                     : 'bg-[#E2E8F0] text-[#1E293B] hover:bg-slate-300'
@@ -13481,22 +13607,30 @@ const { FavoritesPage } = (function() {
 
 
 /**
- * Halaman 7: Favorit ("Cerita Favorit") sesuai File 2 Halaman 2 kiri & File 1 Halaman 3 kanan
- * Menampilkan grid kartu cerita yang diberi tanda favorit dan empty state ramah jika kosong.
+ * Halaman 7: Favorit ("Cerita Favorit")
+ * - Jika pengunjung dalam Mode Tamu (!user), tampilkan ajakan ramah untuk Masuk / Daftar.
+ * - Jika sudah login, tampilkan grid kartu cerita favorit pengguna.
  */
 function FavoritesPage() {
-  const { stories, favorites, isFavorite } = useBukuna();
+  const { user, stories, favorites, isFavorite } = useBukuna();
 
-  const favoriteStories = stories.filter((story) =>
-    isFavorite
-      ? isFavorite(story.id)
-      : favorites.includes(story.id) || Boolean(story.slug && favorites.includes(story.slug))
-  );
+  const favoriteStories = user
+    ? stories.filter((story) =>
+        isFavorite
+          ? isFavorite(story.id)
+          : favorites.includes(story.id) ||
+            Boolean(story.slug && favorites.includes(story.slug))
+      )
+    : [];
 
   return (
-    React.createElement("div", {className: "bukuna-doodle-bg min-h-screen flex flex-col pb-24 lg:pb-12"}, React.createElement(Header, null), React.createElement("main", {className: "flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 pt-4 pb-8"}, React.createElement("div", {className: "flex items-center justify-between gap-3 mb-5"}, React.createElement("div", null, React.createElement(ColorfulTitle, {as: "h1", text: "Cerita Favorit", className: "font-heading font-extrabold text-2xl sm:text-3xl text-[#1574FF]"}), React.createElement("p", {className: "sub-section text-[#475569] mt-0.5"}, favoriteStories.length > 0
+    React.createElement("div", {className: "bukuna-doodle-bg min-h-screen flex flex-col pb-24 lg:pb-12"}, React.createElement(Header, null), React.createElement("main", {className: "flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 pt-4 pb-8"}, React.createElement("div", {className: "flex items-center justify-between gap-3 mb-5"}, React.createElement("div", null, React.createElement(ColorfulTitle, {as: "h1", text: "Cerita Favorit", className: "font-heading font-extrabold text-2xl sm:text-3xl text-[#1574FF]"}), React.createElement("p", {className: "sub-section text-[#475569] mt-0.5"}, !user
+                ? 'Masuk ke akun Bukuna untuk menyimpan daftar cerita kesukaan si kecil'
+                : favoriteStories.length > 0
                 ? `${favoriteStories.length} cerita pilihan yang paling kamu sukai`
-                : 'Simpan cerita kesukaanmu agar mudah dibaca kembali'))), favoriteStories.length > 0 ? (
+                : 'Simpan cerita kesukaanmu agar mudah dibaca kembali'))), !user ? (
+          React.createElement("div", {className: "mt-6 bg-white border-2 border-[#DBEAFE] rounded-[32px] p-8 sm:p-11 text-center max-w-lg mx-auto shadow-lg"}, React.createElement("div", {className: "w-20 h-20 rounded-full bg-[#FDF2F8] border-2 border-[#FF40E9] flex items-center justify-center mx-auto mb-4"}, React.createElement(Heart, {className: "w-10 h-10 text-[#FF40E9] fill-[#FF40E9]"})), React.createElement("h2", {className: "font-heading text-2xl font-extrabold text-[#1574FF]"}, "Simpan Cerita Favoritmu!"), React.createElement("p", {className: "sub-section mt-2 text-[#475569]"}, "Kamu sedang menjelajah dalam ", React.createElement("strong", null, "Mode Tamu"), ". Yuk masuk atau buat akun gratis dalam hitungan detik agar cerita kesukaan anak tersimpan rapi!"), React.createElement("div", {className: "mt-6 flex flex-col sm:flex-row items-center justify-center gap-3"}, React.createElement(Link, {to: "/masuk", className: "w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-bold text-sm sm:text-base shadow-lg transition-all"}, React.createElement(LogIn, {className: "w-5 h-5"}), React.createElement("span", null, "Masuk Akun")), React.createElement(Link, {to: "/daftar", className: "w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-bold text-sm sm:text-base shadow-lg transition-all"}, React.createElement(UserPlus, {className: "w-5 h-5"}), React.createElement("span", null, "Daftar Gratis"))))
+        ) : favoriteStories.length > 0 ? (
           React.createElement("div", {className: "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5"}, favoriteStories.map((story, idx) => (
               React.createElement(StoryCard, {key: story.id, story: story, colorIndex: idx, showProgress: true})
             )))
@@ -13505,7 +13639,6 @@ function FavoritesPage() {
         )), React.createElement(Navigation, null))
   );
 }
-
 
 return { FavoritesPage };
 })();
@@ -13563,6 +13696,7 @@ function ProfilePage() {
     readingHistory,
     quizResults = [],
     logout,
+    requireAuth,
   } = useBukuna();
 
   const [activeSection, setActiveSection] = useState('riwayat'); // 'riwayat' | 'kuis'
@@ -13587,11 +13721,16 @@ function ProfilePage() {
   const handleLogout = async () => {
     if (user) {
       await logout();
+      navigate('/beranda');
+    } else {
+      navigate('/masuk');
     }
-    navigate('/auth');
   };
 
   const handleCreateNewStory = () => {
+    if (!user && requireAuth && !requireAuth('fitur Buat Cerita Sendiri')) {
+      return;
+    }
     try {
       sessionStorage.removeItem('bukuna_working_draft_id_v1');
     } catch {
@@ -13601,15 +13740,28 @@ function ProfilePage() {
   };
 
   return (
-    React.createElement("div", {className: "bukuna-doodle-bg min-h-screen flex flex-col pb-24 lg:pb-12"}, React.createElement(Header, null), React.createElement("main", {className: "flex-1 w-full max-w-[960px] mx-auto px-4 sm:px-6 pt-2 pb-8"}, React.createElement("div", {className: "grid grid-cols-1 md:grid-cols-12 gap-6 items-start"}, React.createElement("section", {className: "md:col-span-5 bg-white border-2 border-[#DBEAFE] rounded-[32px] p-6 text-center shadow-lg flex flex-col items-center"}, React.createElement(CatAvatar, {size: "lg", className: "mt-1"}), React.createElement("h1", {className: "mt-4 font-heading font-extrabold text-2xl text-[#1574FF]"}, user ? user.nama || user.name : 'Tamu Bukuna'), React.createElement("p", {className: "sub-label text-[#475569] mt-0.5"}, user ? user.email : 'Belum masuk akun'), user && (user.role || user.peran) && (
+    React.createElement("div", {className: "bukuna-doodle-bg min-h-screen flex flex-col pb-24 lg:pb-12"}, React.createElement(Header, null), React.createElement("main", {className: "flex-1 w-full max-w-[960px] mx-auto px-4 sm:px-6 pt-2 pb-8"}, React.createElement("div", {className: "grid grid-cols-1 md:grid-cols-12 gap-6 items-start"}, React.createElement("section", {className: "md:col-span-5 bg-white border-2 border-[#DBEAFE] rounded-[32px] p-6 text-center shadow-lg flex flex-col items-center"}, React.createElement(CatAvatar, {size: "lg", className: "mt-1"}), React.createElement("h1", {className: "mt-4 font-heading font-extrabold text-2xl text-[#1574FF]"}, user ? user.nama || user.name : 'Mode Tamu Bukuna'), React.createElement("p", {className: "sub-label text-[#475569] mt-0.5"}, user ? user.email : 'Menjelajahi cerita & kuis tanpa akun'), !user && (
+              React.createElement(Link, {to: "/masuk", className: "mt-3 w-full min-h-[46px] px-5 py-2.5 rounded-full bg-[#FFF200] hover:bg-[#FEF08A] text-[#1E293B] border-2 border-[#1574FF] font-heading font-extrabold text-sm shadow-md flex items-center justify-center gap-2 transition-all"}, React.createElement(LogIn, {className: "w-4 h-4 text-[#1574FF]"}), React.createElement("span", null, "Masuk / Daftar Akun"))
+            ), user && (user.role || user.peran) && (
               React.createElement("div", {className: "mt-2 flex flex-wrap items-center justify-center gap-1.5"}, React.createElement("span", {className: "px-3 py-0.5 rounded-full bg-[#E0F2FE] border border-[#93C5FD] text-xs font-extrabold uppercase tracking-wider text-[#1574FF]"}, "Peran: ", isAdmin ? 'ADMIN' : user.role || user.peran), React.createElement("span", {className: "px-3 py-0.5 rounded-full bg-[#FFF200] border border-[#FDE047] text-xs font-extrabold text-[#1E293B] inline-flex items-center gap-1"}, React.createElement(Crown, {className: "w-3.5 h-3.5 text-[#FF4817]"}), React.createElement("span", null, planLabel)))
-            ), React.createElement(Link, {to: "/paket", className: "mt-3 w-full min-h-[44px] px-4 py-2 rounded-full bg-[#FF40E9] hover:bg-[#E028CC] text-white border-2 border-[#FFF200] font-heading font-extrabold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 transition-all"}, React.createElement(Crown, {className: "w-4 h-4 text-[#FFF200]"}), React.createElement("span", null, planTier === 'FREE' && !isAdmin
+            ), React.createElement(Link, {to: "/paket", onClick: (e) => {
+                if (!user && requireAuth) {
+                  e.preventDefault();
+                  requireAuth('paket Bukuna Premium');
+                }
+              }, className: "mt-3 w-full min-h-[44px] px-4 py-2 rounded-full bg-[#FF40E9] hover:bg-[#E028CC] text-white border-2 border-[#FFF200] font-heading font-extrabold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 transition-all"}, React.createElement(Crown, {className: "w-4 h-4 text-[#FFF200]"}), React.createElement("span", null, planTier === 'FREE' && !isAdmin
                   ? 'Upgrade ke Bukuna Premium'
                   : 'Lihat Paket Keanggotaan')), isAdmin && (
               React.createElement(Link, {to: "/admin", className: "mt-3 w-full min-h-[48px] px-5 py-2.5 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white border-2 border-[#FFF200] font-heading font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 transition-all"}, React.createElement(ShieldCheck, {className: "w-5 h-5"}), React.createElement("span", null, "Buka Dashboard Admin"))
-            ), React.createElement("button", {type: "button", onClick: handleCreateNewStory, className: "mt-3 w-full min-h-[48px] px-5 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 transition-all cursor-pointer"}, React.createElement(Plus, {className: "w-5 h-5"}), React.createElement("span", null, "Buat Cerita Sendiri")), React.createElement("div", {className: "w-full mt-5 bg-[#F8FAFC] rounded-[26px] overflow-hidden shadow-inner border-2 border-[#DBEAFE] divide-y-2 divide-[#DBEAFE] text-[#1E293B]"}, React.createElement("button", {type: "button", onClick: () => navigate('/cerita-saya'), className: "w-full min-h-[54px] px-5 py-3.5 flex items-center justify-between font-heading font-extrabold text-base hover:bg-[#E0F2FE] transition-colors cursor-pointer bg-[#FEFCE8]"}, React.createElement("span", {className: "flex items-center gap-3.5"}, React.createElement(Edit3, {className: "w-5 h-5 stroke-[2.4] text-[#FF4817]"}), React.createElement("span", null, "Cerita Saya")), React.createElement("span", {className: "flex items-center gap-1 text-sm font-bold"}, React.createElement("span", {className: "px-2.5 py-0.5 rounded-full bg-[#1574FF] text-white text-xs font-extrabold"}, myStories.length), React.createElement(ChevronRight, {className: "w-4 h-4 text-[#475569]"}))), React.createElement("button", {type: "button", onClick: () => setActiveSection('kuis'), className: `w-full min-h-[54px] px-5 py-3.5 flex items-center justify-between font-heading font-extrabold text-base hover:bg-[#E0F2FE] transition-colors cursor-pointer ${
+            ), React.createElement("button", {type: "button", onClick: handleCreateNewStory, className: "mt-3 w-full min-h-[48px] px-5 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 transition-all cursor-pointer"}, React.createElement(Plus, {className: "w-5 h-5"}), React.createElement("span", null, "Buat Cerita Sendiri")), React.createElement("div", {className: "w-full mt-5 bg-[#F8FAFC] rounded-[26px] overflow-hidden shadow-inner border-2 border-[#DBEAFE] divide-y-2 divide-[#DBEAFE] text-[#1E293B]"}, React.createElement("button", {type: "button", onClick: () => {
+                  if (!user && requireAuth && !requireAuth('Cerita Saya')) return;
+                  navigate('/cerita-saya');
+                }, className: "w-full min-h-[54px] px-5 py-3.5 flex items-center justify-between font-heading font-extrabold text-base hover:bg-[#E0F2FE] transition-colors cursor-pointer bg-[#FEFCE8]"}, React.createElement("span", {className: "flex items-center gap-3.5"}, React.createElement(Edit3, {className: "w-5 h-5 stroke-[2.4] text-[#FF4817]"}), React.createElement("span", null, "Cerita Saya")), React.createElement("span", {className: "flex items-center gap-1 text-sm font-bold"}, React.createElement("span", {className: "px-2.5 py-0.5 rounded-full bg-[#1574FF] text-white text-xs font-extrabold"}, myStories.length), React.createElement(ChevronRight, {className: "w-4 h-4 text-[#475569]"}))), React.createElement("button", {type: "button", onClick: () => setActiveSection('kuis'), className: `w-full min-h-[54px] px-5 py-3.5 flex items-center justify-between font-heading font-extrabold text-base hover:bg-[#E0F2FE] transition-colors cursor-pointer ${
                   activeSection === 'kuis' ? 'bg-[#E0F2FE]' : 'bg-white'
-                }`}, React.createElement("span", {className: "flex items-center gap-3.5"}, React.createElement(Star, {className: "w-5 h-5 stroke-[2.4] fill-[#FFF200] text-[#FF4817]"}), React.createElement("span", null, "Hasil Kuis")), React.createElement("span", {className: "flex items-center gap-1 text-sm font-bold"}, React.createElement("span", {className: "px-2.5 py-0.5 rounded-full bg-[#FF4817] text-white text-xs font-extrabold"}, quizResults.length), React.createElement(ChevronRight, {className: "w-4 h-4 text-[#475569]"}))), React.createElement("button", {type: "button", onClick: () => navigate('/favorit'), className: "w-full min-h-[54px] px-5 py-3.5 flex items-center justify-between font-heading font-extrabold text-base bg-white hover:bg-[#E0F2FE] transition-colors cursor-pointer"}, React.createElement("span", {className: "flex items-center gap-3.5"}, React.createElement(Heart, {className: "w-5 h-5 stroke-[2.4] text-[#FF40E9]"}), React.createElement("span", null, "Cerita Favorit")), React.createElement("span", {className: "flex items-center gap-1 text-sm font-bold"}, React.createElement("span", {className: "px-2.5 py-0.5 rounded-full bg-[#FCE7F3] text-[#BE185D] text-xs font-extrabold"}, favorites.length), React.createElement(ChevronRight, {className: "w-4 h-4 text-[#475569]"}))), React.createElement("button", {type: "button", onClick: () => navigate('/koleksi'), className: "w-full min-h-[54px] px-5 py-3.5 flex items-center justify-between font-heading font-extrabold text-base bg-white hover:bg-[#E0F2FE] transition-colors cursor-pointer"}, React.createElement("span", {className: "flex items-center gap-3.5"}, React.createElement(List, {className: "w-5 h-5 stroke-[2.4] text-[#00D614]"}), React.createElement("span", null, "Koleksi")), React.createElement("span", {className: "flex items-center gap-1 text-sm font-bold"}, React.createElement("span", {className: "px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#047857] text-xs font-extrabold"}, collections.length), React.createElement(ChevronRight, {className: "w-4 h-4 text-[#475569]"}))), React.createElement("button", {type: "button", onClick: () => setActiveSection('riwayat'), className: `w-full min-h-[54px] px-5 py-3.5 flex items-center justify-between font-heading font-extrabold text-base hover:bg-[#E0F2FE] transition-colors cursor-pointer ${
+                }`}, React.createElement("span", {className: "flex items-center gap-3.5"}, React.createElement(Star, {className: "w-5 h-5 stroke-[2.4] fill-[#FFF200] text-[#FF4817]"}), React.createElement("span", null, "Hasil Kuis")), React.createElement("span", {className: "flex items-center gap-1 text-sm font-bold"}, React.createElement("span", {className: "px-2.5 py-0.5 rounded-full bg-[#FF4817] text-white text-xs font-extrabold"}, quizResults.length), React.createElement(ChevronRight, {className: "w-4 h-4 text-[#475569]"}))), React.createElement("button", {type: "button", onClick: () => {
+                  if (!user && requireAuth && !requireAuth('Cerita Favorit')) return;
+                  navigate('/favorit');
+                }, className: "w-full min-h-[54px] px-5 py-3.5 flex items-center justify-between font-heading font-extrabold text-base bg-white hover:bg-[#E0F2FE] transition-colors cursor-pointer"}, React.createElement("span", {className: "flex items-center gap-3.5"}, React.createElement(Heart, {className: "w-5 h-5 stroke-[2.4] text-[#FF40E9]"}), React.createElement("span", null, "Cerita Favorit")), React.createElement("span", {className: "flex items-center gap-1 text-sm font-bold"}, React.createElement("span", {className: "px-2.5 py-0.5 rounded-full bg-[#FCE7F3] text-[#BE185D] text-xs font-extrabold"}, favorites.length), React.createElement(ChevronRight, {className: "w-4 h-4 text-[#475569]"}))), React.createElement("button", {type: "button", onClick: () => navigate('/koleksi'), className: "w-full min-h-[54px] px-5 py-3.5 flex items-center justify-between font-heading font-extrabold text-base bg-white hover:bg-[#E0F2FE] transition-colors cursor-pointer"}, React.createElement("span", {className: "flex items-center gap-3.5"}, React.createElement(List, {className: "w-5 h-5 stroke-[2.4] text-[#00D614]"}), React.createElement("span", null, "Koleksi")), React.createElement("span", {className: "flex items-center gap-1 text-sm font-bold"}, React.createElement("span", {className: "px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#047857] text-xs font-extrabold"}, collections.length), React.createElement(ChevronRight, {className: "w-4 h-4 text-[#475569]"}))), React.createElement("button", {type: "button", onClick: () => setActiveSection('riwayat'), className: `w-full min-h-[54px] px-5 py-3.5 flex items-center justify-between font-heading font-extrabold text-base hover:bg-[#E0F2FE] transition-colors cursor-pointer ${
                   activeSection === 'riwayat' ? 'bg-[#E0F2FE]' : 'bg-white'
                 }`}, React.createElement("span", {className: "flex items-center gap-3.5"}, React.createElement(Clock, {className: "w-5 h-5 stroke-[2.4] text-[#1574FF]"}), React.createElement("span", null, "Riwayat Bacaan")), React.createElement("span", {className: "flex items-center gap-1 text-sm font-bold"}, React.createElement("span", {className: "px-2.5 py-0.5 rounded-full bg-[#DBEAFE] text-[#1574FF] text-xs font-extrabold"}, historyItems.length), React.createElement(ChevronRight, {className: "w-4 h-4 text-[#475569]"}))), React.createElement("button", {type: "button", onClick: handleLogout, className: "w-full min-h-[54px] px-5 py-3.5 flex items-center justify-between font-heading font-extrabold text-base bg-white text-[#B91C1C] hover:bg-[#FF4817] hover:text-white transition-colors cursor-pointer"}, React.createElement("span", {className: "flex items-center gap-3.5"}, user ? (
                     React.createElement(LogOut, {className: "w-5 h-5 stroke-[2.4]"})
@@ -13685,6 +13837,7 @@ function MyStories() {
   const importInputRef = useRef(null);
   const {
     user,
+    authLoading,
     myStories,
     hasPremiumGeneral,
     userCreatedStoriesCount,
@@ -13695,6 +13848,7 @@ function MyStories() {
     exportUserStory,
     importUserStory,
     showToast,
+    requireAuth,
   } = useBukuna();
 
   const [filterStatus, setFilterStatus] = useState('semua'); // 'semua' | 'terbit' | 'draf'
@@ -13709,6 +13863,9 @@ function MyStories() {
   });
 
   const handleStartNewStory = () => {
+    if (!user && requireAuth && !requireAuth('fitur Buat Cerita Sendiri')) {
+      return;
+    }
     if (!canCreateCustomStory) {
       openPricingModal(
         `Paket General (Gratis) dibatasi maksimal ${FREE_CUSTOM_STORY_LIMIT} cerita buatan sendiri. Upgrade ke Premium untuk membuat cerita tanpa batas!`
@@ -13803,7 +13960,9 @@ function MyStories() {
   return (
     React.createElement("div", {className: "bukuna-doodle-bg min-h-screen flex flex-col pb-24 lg:pb-12"}, React.createElement(Header, null), React.createElement("main", {className: "flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 pt-3 pb-8"}, React.createElement("div", {className: "flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6 bg-white border-2 border-[#DBEAFE] rounded-[30px] p-5 sm:p-6 shadow-lg"}, React.createElement("div", null, React.createElement("div", {className: "flex flex-wrap items-center gap-2 mb-1"}, React.createElement(Link, {to: "/akun", className: "sub-label text-[#1574FF] hover:underline font-bold inline-flex items-center gap-1"}, React.createElement(ArrowLeft, {className: "w-3.5 h-3.5"}), React.createElement("span", null, "Kembali ke Akun")), React.createElement("span", {className: "text-slate-300"}, "•"), React.createElement("span", {className: "sub-label text-[#475569] font-bold"}, "Total ", myStories.length, " Cerita"), React.createElement("span", {className: "px-2.5 py-0.5 rounded-full bg-[#FFF200] border border-[#FDE047] text-[#1E293B] text-xs font-extrabold inline-flex items-center gap-1"}, React.createElement(Crown, {className: "w-3 h-3 text-[#FF4817]"}), React.createElement("span", null, hasPremiumGeneral
                     ? 'Kuota: Tak Terbatas'
-                    : `Kuota Gratis: ${userCreatedStoriesCount}/${FREE_CUSTOM_STORY_LIMIT}`))), React.createElement(ColorfulTitle, {as: "h1", text: "Cerita Saya", className: "font-heading font-extrabold text-2xl sm:text-3xl text-[#1574FF]"}), React.createElement("p", {className: "sub-section text-[#475569] mt-0.5"}, "Kelola cerita anak buatanmu, simpan draf, terbitkan, atau cadangkan ke file (.json).")), React.createElement("div", {className: "flex flex-wrap items-center gap-2.5"}, React.createElement("input", {ref: importInputRef, id: "import-story-json-input", name: "importStoryJson", type: "file", accept: ".json,application/json", onChange: handleImportFileChange, className: "hidden"}), React.createElement("button", {type: "button", onClick: () => importInputRef.current && importInputRef.current.click(), className: "min-h-[46px] px-4 py-2.5 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 shadow-sm transition-all cursor-pointer"}, React.createElement(FileUp, {className: "w-4 h-4"}), React.createElement("span", null, "Impor Cerita (.json)")), React.createElement("button", {type: "button", onClick: handleStartNewStory, className: "min-h-[46px] px-5 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 shadow-lg transition-all cursor-pointer"}, React.createElement(Plus, {className: "w-4 h-4"}), React.createElement("span", null, "Buat Cerita")))), importError && (
+                    : `Kuota Gratis: ${userCreatedStoriesCount}/${FREE_CUSTOM_STORY_LIMIT}`))), React.createElement(ColorfulTitle, {as: "h1", text: "Cerita Saya", className: "font-heading font-extrabold text-2xl sm:text-3xl text-[#1574FF]"}), React.createElement("p", {className: "sub-section text-[#475569] mt-0.5"}, "Kelola cerita anak buatanmu, simpan draf, terbitkan, atau cadangkan ke file (.json).")), React.createElement("div", {className: "flex flex-wrap items-center gap-2.5"}, React.createElement("input", {ref: importInputRef, id: "import-story-json-input", name: "importStoryJson", type: "file", accept: ".json,application/json", onChange: handleImportFileChange, className: "hidden"}), React.createElement("button", {type: "button", onClick: () => importInputRef.current && importInputRef.current.click(), className: "min-h-[46px] px-4 py-2.5 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 shadow-sm transition-all cursor-pointer"}, React.createElement(FileUp, {className: "w-4 h-4"}), React.createElement("span", null, "Impor Cerita (.json)")), React.createElement("button", {type: "button", onClick: handleStartNewStory, className: "min-h-[46px] px-5 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 shadow-lg transition-all cursor-pointer"}, React.createElement(Plus, {className: "w-4 h-4"}), React.createElement("span", null, "Buat Cerita")))), !authLoading && !user ? (
+          React.createElement("div", {className: "mt-6 bg-white border-2 border-[#DBEAFE] rounded-[32px] p-8 sm:p-11 text-center max-w-lg mx-auto shadow-lg"}, React.createElement("h2", {className: "font-heading text-2xl font-extrabold text-[#1574FF]"}, "Masuk untuk Membuat Cerita Sendiri"), React.createElement("p", {className: "sub-section mt-2 text-[#475569]"}, "Yuk Masuk atau Daftar akun Bukuna terlebih dahulu agar cerita karya Anda dapat disimpan dan dibaca bersama si kecil!"), React.createElement("div", {className: "mt-6 flex flex-col sm:flex-row items-center justify-center gap-3"}, React.createElement(Link, {to: "/masuk", className: "w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-bold text-sm sm:text-base shadow-lg"}, React.createElement("span", null, "Masuk Akun")), React.createElement(Link, {to: "/daftar", className: "w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-bold text-sm sm:text-base shadow-lg"}, React.createElement("span", null, "Daftar Gratis"))))
+        ) : null, importError && (
           React.createElement("div", {role: "alert", className: "mb-5 rounded-2xl bg-[#FEE2E2] border-2 border-[#FCA5A5] px-4 py-3 text-xs sm:text-sm font-bold text-[#B91C1C] flex items-center gap-2"}, React.createElement(AlertCircle, {className: "w-5 h-5 text-[#DC2626] shrink-0"}), React.createElement("span", null, importError))
         ), myStories.length > 0 && (
           React.createElement("div", {className: "flex flex-wrap items-center gap-2 mb-5"}, [
@@ -13929,6 +14088,7 @@ function CreateStory({ editStoryId = null }) {
   const navigate = useNavigate();
   const {
     user,
+    authLoading,
     isDemoMode,
     hasPremiumGeneral,
     userCreatedStoriesCount,
@@ -14242,6 +14402,12 @@ function CreateStory({ editStoryId = null }) {
     { num: 2, label: '2. Halaman Cerita' },
     { num: 3, label: '3. Pratinjau, Kuis & Simpan' },
   ];
+
+  if (!authLoading && !user) {
+    return (
+      React.createElement("div", {className: "bukuna-doodle-bg min-h-screen flex flex-col items-center justify-center px-4 py-10"}, React.createElement("div", {className: "bg-white border-2 border-[#DBEAFE] rounded-[32px] p-8 sm:p-10 text-center max-w-md w-full shadow-xl"}, React.createElement(Logo, {size: "auth", className: "mx-auto mb-4"}), React.createElement("h1", {className: "font-heading text-2xl font-extrabold text-[#1574FF]"}, "Yuk Masuk Dulu untuk Membuat Cerita!"), React.createElement("p", {className: "sub-section mt-2 text-[#475569]"}, "Fitur Buat Cerita Sendiri membutuhkan akun Bukuna agar draf dan cerita terbitmu tersimpan aman."), React.createElement("div", {className: "mt-6 flex flex-col gap-3"}, React.createElement("button", {type: "button", onClick: () => navigate('/masuk'), className: "w-full min-h-[48px] py-2.5 px-6 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-base shadow-lg cursor-pointer"}, "Masuk Akun"), React.createElement("button", {type: "button", onClick: () => navigate('/daftar'), className: "w-full min-h-[48px] py-2.5 px-6 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white font-heading font-extrabold text-base shadow-lg cursor-pointer"}, "Daftar Akun Gratis"), React.createElement("button", {type: "button", onClick: () => navigate('/beranda'), className: "w-full min-h-[44px] py-2 px-5 rounded-full bg-[#E0F2FE] hover:bg-[#BFDBFE] text-[#1574FF] font-heading font-bold text-sm cursor-pointer"}, "Kembali ke Beranda"))))
+    );
+  }
 
   return (
     React.createElement("div", {className: "bukuna-doodle-bg min-h-screen flex flex-col pb-24 lg:pb-12"}, React.createElement("header", {className: "w-full max-w-[1200px] mx-auto px-4 sm:px-6 pt-4 pb-3 flex flex-wrap items-center justify-between gap-3"}, React.createElement("div", {className: "flex items-center gap-3"}, React.createElement("button", {type: "button", onClick: handleBackClick, className: "min-h-[44px] px-3.5 py-2 rounded-full bg-white hover:bg-[#E0F2FE] text-[#1574FF] font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer border-2 border-[#DBEAFE]"}, React.createElement(ArrowLeft, {className: "w-4 h-4"}), React.createElement("span", null, "Cerita Saya")), React.createElement(Logo, {size: "sm"})), React.createElement("div", {className: "flex items-center gap-2.5"}, React.createElement("div", {className: "sub-help hidden sm:flex items-center gap-1.5 text-[#1E293B] bg-white px-3 py-1.5 rounded-full border-2 border-[#DBEAFE] shadow-sm"}, React.createElement(CheckCircle2, {className: "w-3.5 h-3.5 text-[#00D614]"}), React.createElement("span", null, isSaving

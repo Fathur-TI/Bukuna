@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { initialStories } from '../data/stories';
 import { ALL_QUIZZES, STORY_QUIZZES, getQuizByStoryId } from '../data/quizzes';
 import {
@@ -133,6 +134,7 @@ export function BukunaProvider({ children }) {
   const [authLoading, setAuthLoading] = useState(() => !isAuthInDemoMode());
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
 
+  const navigate = useNavigate();
   const [user, setUser] = useState(() => {
     if (isAuthInDemoMode()) {
       const storedDemo = readStorage('bukuna_demo_user_v1', {
@@ -218,15 +220,49 @@ export function BukunaProvider({ children }) {
     return null;
   }, [applyLatestUserState]);
 
+  const [toastMessage, setToastMessage] = useState(null);
+  const [toastType, setToastType] = useState('info');
+
+  const showToast = useCallback((text, type = 'info') => {
+    const normalizedType = type === 'error' ? 'error' : 'info';
+    setToastType(normalizedType);
+    setToastMessage(text);
+    const duration = normalizedType === 'error' ? 5200 : 3200;
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === text ? null : prev));
+    }, duration);
+  }, []);
+
+  const requireAuth = useCallback(
+    (featureLabel = 'fitur ini') => {
+      if (user) return true;
+      showToast(
+        `Yuk Masuk atau Daftar akun terlebih dahulu untuk menggunakan ${featureLabel}!`
+      );
+      navigate('/masuk');
+      return false;
+    },
+    [user, showToast, navigate]
+  );
+
   const openPricingModal = useCallback(
     (reason = '') => {
+      if (!user) {
+        const msg =
+          typeof reason === 'string' && reason.trim()
+            ? `${reason} Yuk Masuk atau Daftar akun terlebih dahulu!`
+            : 'Yuk Masuk atau Daftar akun terlebih dahulu untuk memilih paket Bukuna Premium!';
+        showToast(msg);
+        navigate('/masuk');
+        return;
+      }
       setPricingModalReason(typeof reason === 'string' ? reason : '');
       setPricingModalOpen(true);
       if (!isAuthInDemoMode()) {
         refreshUserProfile().catch(() => {});
       }
     },
-    [refreshUserProfile]
+    [user, showToast, navigate, refreshUserProfile]
   );
 
   const closePricingModal = useCallback(() => {
@@ -310,19 +346,6 @@ export function BukunaProvider({ children }) {
     const raw = readStorage(STORAGE_KEYS.QUIZ_RESULTS, []);
     return sanitizeQuizResultsList(raw, validQuizIds);
   });
-
-  const [toastMessage, setToastMessage] = useState(null);
-  const [toastType, setToastType] = useState('info');
-
-  const showToast = useCallback((text, type = 'info') => {
-    const normalizedType = type === 'error' ? 'error' : 'info';
-    setToastType(normalizedType);
-    setToastMessage(text);
-    const duration = normalizedType === 'error' ? 5200 : 3200;
-    setTimeout(() => {
-      setToastMessage((prev) => (prev === text ? null : prev));
-    }, duration);
-  }, []);
 
   // Muat sesi awal dari authService (Supabase atau Mode Demo) dan dengarkan perubahan sesi
   useEffect(() => {
@@ -590,6 +613,12 @@ export function BukunaProvider({ children }) {
 
   const createUserStory = useCallback(
     async (storyData) => {
+      if (!user) {
+        requireAuth('fitur Buat Cerita Sendiri');
+        const err = new Error('Silakan Masuk atau Daftar akun terlebih dahulu.');
+        err.isAuthRequired = true;
+        throw err;
+      }
       const alreadyExists =
         storyData &&
         storyData.id &&
@@ -633,6 +662,7 @@ export function BukunaProvider({ children }) {
       userCreatedStoriesCount,
       openPricingModal,
       refreshCatalogStories,
+      requireAuth,
     ]
   );
 
@@ -743,17 +773,13 @@ export function BukunaProvider({ children }) {
         password,
       });
       setIsDemoMode(Boolean(res.isDemoMode || isAuthInDemoMode()));
-      if (res.ok) {
-        if (res.user) {
-          setUser(res.user);
-          showToast(`Halo ${res.user.nama}! Akunmu berhasil dibuat.`);
-        } else if (res.needsEmailConfirmation) {
-          showToast('Pendaftaran berhasil! Silakan cek email Anda untuk konfirmasi.');
-        }
+      if (res.ok && res.user) {
+        applyLatestUserState(res.user);
+        showToast(`Halo ${res.user.nama}! Akunmu berhasil dibuat, selamat membaca!`);
       }
       return res;
     },
-    [showToast]
+    [showToast, applyLatestUserState]
   );
 
   const logout = useCallback(async () => {
@@ -793,6 +819,10 @@ export function BukunaProvider({ children }) {
   const toggleFavorite = useCallback(
     async (storyId) => {
       if (!storyId) return;
+      if (!user) {
+        requireAuth('Cerita Favorit');
+        return;
+      }
       const targetStory = getAnyStoryById(storyId);
       const canonicalId = (targetStory && targetStory.id) || storyId;
       const slugId = targetStory && targetStory.slug ? targetStory.slug : null;
@@ -831,12 +861,16 @@ export function BukunaProvider({ children }) {
         }
       }
     },
-    [favorites, getAnyStoryById, showToast, isDemoMode, user]
+    [favorites, getAnyStoryById, showToast, isDemoMode, user, requireAuth]
   );
 
   // 1. Membuat koleksi baru di tabel `public.collections` (id, user_id, name, description)
   const createCollection = useCallback(
     async ({ name, description = '' }) => {
+      if (!user) {
+        requireAuth('Koleksi Cerita');
+        return null;
+      }
       const cleanName = String(name || '').trim();
       if (!cleanName) {
         throw new Error('Nama koleksi wajib diisi.');
@@ -872,13 +906,17 @@ export function BukunaProvider({ children }) {
       showToast(`Koleksi "${cleanName}" berhasil dibuat! 📚`);
       return newCol;
     },
-    [user, isDemoMode, showToast]
+    [user, isDemoMode, showToast, requireAuth]
   );
 
   // 2. Menghapus koleksi dari tabel `public.collections` & `public.collection_items`
   const deleteCollection = useCallback(
     async (collectionId) => {
       if (!collectionId) return;
+      if (!user) {
+        requireAuth('Koleksi Cerita');
+        return;
+      }
       const target = userCollections.find((c) => c.id === collectionId);
 
       setUserCollections((prev) => {
@@ -900,13 +938,17 @@ export function BukunaProvider({ children }) {
           : 'Koleksi telah dihapus.'
       );
     },
-    [userCollections, isDemoMode, user, showToast]
+    [userCollections, isDemoMode, user, showToast, requireAuth]
   );
 
   // 3. Menambahkan cerita ke koleksi tertentu di `public.collection_items`
   const addStoryToCollection = useCallback(
     async (collectionId, storyId) => {
       if (!storyId) return;
+      if (!user) {
+        requireAuth('Koleksi Cerita');
+        return;
+      }
       const targetStory = getAnyStoryById(storyId);
       const canonicalStoryId = (targetStory && targetStory.id) || storyId;
 
@@ -961,6 +1003,7 @@ export function BukunaProvider({ children }) {
       isDemoMode,
       user,
       showToast,
+      requireAuth,
     ]
   );
 
@@ -968,6 +1011,10 @@ export function BukunaProvider({ children }) {
   const removeStoryFromCollection = useCallback(
     async (collectionId, storyId) => {
       if (!storyId) return;
+      if (!user) {
+        requireAuth('Koleksi Cerita');
+        return;
+      }
       const targetStory = getAnyStoryById(storyId);
       const canonicalStoryId = (targetStory && targetStory.id) || storyId;
       const slugId = targetStory && targetStory.slug ? targetStory.slug : null;
@@ -1014,13 +1061,17 @@ export function BukunaProvider({ children }) {
 
       showToast('Cerita dihapus dari Koleksi');
     },
-    [getAnyStoryById, isDemoMode, user, showToast]
+    [getAnyStoryById, isDemoMode, user, showToast, requireAuth]
   );
 
   // 5. Toggle cepat (tombol "+ Koleksi" pada Detail Cerita / Halaman Baca / Selesai Membaca)
   const toggleCollection = useCallback(
     async (storyId, collectionId = null) => {
       if (!storyId) return;
+      if (!user) {
+        requireAuth('Koleksi Cerita');
+        return;
+      }
       const targetStory = getAnyStoryById(storyId);
       const canonicalStoryId = (targetStory && targetStory.id) || storyId;
       const slugId = targetStory && targetStory.slug ? targetStory.slug : null;
@@ -1066,6 +1117,8 @@ export function BukunaProvider({ children }) {
       collections,
       removeStoryFromCollection,
       addStoryToCollection,
+      user,
+      requireAuth,
     ]
   );
 
@@ -1309,6 +1362,7 @@ export function BukunaProvider({ children }) {
         toastMessage,
         toastType,
         showToast,
+        requireAuth,
       }}
     >
       {children}
