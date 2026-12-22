@@ -120,27 +120,29 @@ function buildNormalizedUser(authUser, profileRow = null) {
     meta.name ||
     (authUser.email ? authUser.email.split('@')[0] : 'Sahabat Bukuna');
 
-  const rawRole =
-    (profileRow && (profileRow.role || profileRow.peran)) ||
-    meta.role ||
-    meta.peran ||
-    'guru';
+  // Keamanan: role, peran, isAdmin, dan plan_tier HANYA boleh bersumber dari baris `public.profiles`
+  // (JANGAN PERNAH membaca role / plan_tier dari authUser.user_metadata yang dapat diubah dari sisi klien).
+  const dbRole = profileRow ? String(profileRow.role || '').trim() : '';
+  const dbPeran = profileRow ? String(profileRow.peran || '').trim() : '';
 
   const isAdmin =
-    String(profileRow?.role || '').toUpperCase() === 'ADMIN' ||
-    String(profileRow?.peran || '').toUpperCase() === 'ADMIN' ||
-    String(rawRole).toUpperCase() === 'ADMIN';
+    Boolean(profileRow) &&
+    (dbRole.toLowerCase() === 'admin' || dbPeran.toLowerCase() === 'admin');
 
   const normalizedRole = isAdmin
     ? 'ADMIN'
-    : String(rawRole).toUpperCase();
+    : (dbRole || dbPeran || 'ORANG TUA').toUpperCase();
   const normalizedPeran = isAdmin
     ? 'admin'
-    : String((profileRow && profileRow.peran) || rawRole || 'guru').toLowerCase();
+    : (dbPeran || dbRole || 'guru').toLowerCase();
 
-  const planTier = normalizePlanTier(
-    (profileRow && profileRow.plan_tier) || meta.plan_tier || PLAN_TIERS.FREE
-  );
+  const planTier = profileRow
+    ? normalizePlanTier(profileRow.plan_tier || profileRow.plan || PLAN_TIERS.FREE)
+    : PLAN_TIERS.FREE;
+
+  const avatarUrl =
+    (profileRow && typeof profileRow.avatar_url === 'string' && profileRow.avatar_url.trim()) ||
+    '';
 
   const dibuat =
     (profileRow && (profileRow.dibuat || profileRow.created_at)) ||
@@ -161,6 +163,7 @@ function buildNormalizedUser(authUser, profileRow = null) {
     dibuat,
     created_at: dibuat,
     avatar: meta.avatar || 'orange-cat',
+    avatar_url: avatarUrl,
     isDemo: false,
     _profileSynced: Boolean(profileRow),
   };
@@ -703,6 +706,156 @@ export async function updateUserPassword(newPassword) {
       ok: true,
       message: 'Kata sandi Anda berhasil diperbarui! Silakan lanjutkan menggunakan BUKUNA.',
     };
+  } catch (err) {
+    return {
+      ok: false,
+      error: translateAuthError(err),
+    };
+  }
+}
+
+/**
+ * Menyaring input pembaruan profil mandiri pengguna agar HANYA menyertakan kolom non-sensitif
+ * (`full_name`, `nama_akun`, `avatar_url`) dan selalu membuang `role`, `peran`, `plan`, atau `plan_tier`.
+ */
+export function sanitizeSelfProfilePayload(rawUpdates = {}) {
+  const safe = {};
+  if (!rawUpdates || typeof rawUpdates !== 'object') return safe;
+
+  const candidateName =
+    typeof rawUpdates.full_name === 'string'
+      ? rawUpdates.full_name.trim()
+      : typeof rawUpdates.nama_akun === 'string'
+      ? rawUpdates.nama_akun.trim()
+      : typeof rawUpdates.nama === 'string'
+      ? rawUpdates.nama.trim()
+      : null;
+
+  if (candidateName !== null && candidateName.length > 0) {
+    const cleanName = candidateName.slice(0, 80);
+    safe.full_name = cleanName;
+    safe.nama_akun = cleanName;
+  }
+
+  if (typeof rawUpdates.avatar_url === 'string') {
+    const cleanAvatarUrl = rawUpdates.avatar_url.trim().slice(0, 500);
+    safe.avatar_url = cleanAvatarUrl || null;
+  }
+
+  // Pastikan kolom sensitif tidak pernah ikut terkirim dalam kondisi apa pun
+  delete safe.role;
+  delete safe.peran;
+  delete safe.plan;
+  delete safe.plan_tier;
+  delete safe.id;
+  delete safe.isAdmin;
+
+  return safe;
+}
+
+/**
+ * 9. PERBARUI PROFIL MANDIRI PENGGUNA (Hanya kolom non-sensitif: `full_name` / `nama_akun` & `avatar_url`)
+ */
+export async function updateOwnUserProfile(rawUpdates = {}) {
+  const safePayload = sanitizeSelfProfilePayload(rawUpdates);
+
+  if (Object.keys(safePayload).length === 0) {
+    return {
+      ok: false,
+      error: 'Mohon isi Nama Lengkap yang valid untuk memperbarui profil.',
+    };
+  }
+
+  if (
+    safePayload.full_name !== undefined &&
+    safePayload.full_name.length < 2
+  ) {
+    return {
+      ok: false,
+      error: 'Nama Lengkap minimal terdiri dari 2 karakter.',
+    };
+  }
+
+  if (isAuthInDemoMode()) {
+    const current = readLocalJson(DEMO_STORAGE_KEYS.USER, null);
+    if (!current) {
+      return { ok: false, error: 'Sesi pengguna tidak ditemukan.' };
+    }
+    const updatedDemo = {
+      ...current,
+      ...(safePayload.full_name
+        ? {
+            full_name: safePayload.full_name,
+            nama_akun: safePayload.full_name,
+            nama: safePayload.full_name,
+            name: safePayload.full_name,
+          }
+        : {}),
+      ...(safePayload.avatar_url !== undefined
+        ? { avatar_url: safePayload.avatar_url || '' }
+        : {}),
+    };
+    writeLocalJson(DEMO_STORAGE_KEYS.USER, updatedDemo);
+    return { ok: true, user: updatedDemo };
+  }
+
+  if (!supabase) {
+    return { ok: false, error: 'Koneksi layanan akun belum aktif.' };
+  }
+
+  try {
+    const { data: sessionData, error: sessionErr } =
+      await supabase.auth.getSession();
+    const sessionUser = sessionData?.session?.user || null;
+
+    if (sessionErr || !sessionUser || !sessionUser.id) {
+      return {
+        ok: false,
+        error: 'Sesi login tidak ditemukan. Silakan masuk terlebih dahulu.',
+      };
+    }
+
+    let payloadToSend = { ...safePayload };
+    let { data: updatedRow, error: updateErr } = await supabase
+      .from('profiles')
+      .update(payloadToSend)
+      .eq('id', sessionUser.id)
+      .select('*')
+      .maybeSingle();
+
+    // Fallback aman apabila tabel `profiles` belum memiliki kolom opsional `avatar_url`
+    if (
+      updateErr &&
+      'avatar_url' in payloadToSend &&
+      String(updateErr.message || '').includes('avatar_url')
+    ) {
+      const retryPayload = { ...payloadToSend };
+      delete retryPayload.avatar_url;
+      if (Object.keys(retryPayload).length > 0) {
+        const retryRes = await supabase
+          .from('profiles')
+          .update(retryPayload)
+          .eq('id', sessionUser.id)
+          .select('*')
+          .maybeSingle();
+        updatedRow = retryRes.data;
+        updateErr = retryRes.error;
+      }
+    }
+
+    if (updateErr) {
+      return {
+        ok: false,
+        error:
+          updateErr.message || 'Gagal memperbarui data profil di database.',
+      };
+    }
+
+    const normalizedUser = updatedRow
+      ? buildNormalizedUser(sessionUser, updatedRow)
+      : await fetchOrEnsureProfile(sessionUser, safePayload.full_name || '');
+
+    return { ok: true, user: normalizedUser };
   } catch (err) {
     return {
       ok: false,

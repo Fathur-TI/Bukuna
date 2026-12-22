@@ -65,10 +65,16 @@ export default function ProfilePage() {
     readingHistory,
     quizResults = [],
     logout,
+    updateProfile,
+    showToast,
     requireAuth,
   } = useBukuna();
 
   const [activeSection, setActiveSection] = useState('riwayat'); // 'riwayat' | 'kuis'
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [editFullName, setEditFullName] = useState('');
+  const [editAvatarUrl, setEditAvatarUrl] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
 
   // Pastikan profil user (`plan_tier`) selalu ditarik ulang dari tabel `profiles` Supabase saat membuka halaman Profil
   useEffect(() => {
@@ -108,6 +114,45 @@ export default function ProfilePage() {
     navigate('/cerita/buat');
   };
 
+  const handleOpenEditProfile = () => {
+    if (!user) return;
+    setEditFullName(user.full_name || user.nama || user.name || '');
+    setEditAvatarUrl(user.avatar_url || '');
+    setEditingProfile((prev) => !prev);
+  };
+
+  const handleSaveProfileSubmit = async (e) => {
+    e.preventDefault();
+    if (!user || !updateProfile || savingProfile) return;
+
+    const cleanName = editFullName.trim();
+    if (cleanName.length < 2) {
+      if (showToast) showToast('Nama Lengkap minimal 2 karakter.', 'error');
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      // Hanya mengirim kolom non-sensitif (full_name & avatar_url), tanpa role atau plan_tier
+      const res = await updateProfile({
+        full_name: cleanName,
+        avatar_url: editAvatarUrl.trim(),
+      });
+      if (!res || !res.ok) {
+        if (showToast) {
+          showToast(
+            (res && res.error) || 'Gagal memperbarui profil.',
+            'error'
+          );
+        }
+        return;
+      }
+      setEditingProfile(false);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
   return (
     <div className="bukuna-doodle-bg min-h-screen flex flex-col pb-24 lg:pb-12">
       <Header />
@@ -116,8 +161,16 @@ export default function ProfilePage() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
           {/* KARTU PROFIL & MENU UTAMA */}
           <section className="md:col-span-5 bg-white border-2 border-[#DBEAFE] rounded-[32px] p-6 text-center shadow-lg flex flex-col items-center">
-            {/* Avatar Kucing Oranye di Lingkaran Tengah Atas */}
-            <CatAvatar size="lg" className="mt-1" />
+            {/* Avatar Pengguna (Gambar Kustom jika avatar_url diisi, atau Kucing Oranye Bawaan) */}
+            {user && user.avatar_url ? (
+              <img
+                src={user.avatar_url}
+                alt={`Avatar ${user.nama || 'Pengguna'}`}
+                className="mt-1 w-24 h-24 rounded-full object-cover border-4 border-[#1574FF] shadow-md bg-[#E0F2FE]"
+              />
+            ) : (
+              <CatAvatar size="lg" className="mt-1" />
+            )}
 
             <h1 className="mt-4 font-heading font-extrabold text-2xl text-[#1574FF]">
               {user ? user.nama || user.name : 'Mode Tamu Bukuna'}
@@ -148,6 +201,69 @@ export default function ProfilePage() {
               </div>
             )}
 
+            {user && (
+              <div className="w-full mt-2.5">
+                <button
+                  type="button"
+                  onClick={handleOpenEditProfile}
+                  className="text-xs font-extrabold text-[#1574FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>{editingProfile ? 'Batal Ubah Profil' : 'Ubah Nama & Avatar Profil'}</span>
+                </button>
+
+                {editingProfile && (
+                  <form
+                    onSubmit={handleSaveProfileSubmit}
+                    className="mt-2.5 p-3.5 rounded-2xl bg-[#F8FAFC] border-2 border-[#DBEAFE] text-left space-y-2.5"
+                  >
+                    <div>
+                      <label
+                        htmlFor="profile-edit-fullname"
+                        className="block text-xs font-extrabold text-[#1E293B] mb-1"
+                      >
+                        Nama Lengkap
+                      </label>
+                      <input
+                        id="profile-edit-fullname"
+                        type="text"
+                        required
+                        maxLength={80}
+                        value={editFullName}
+                        onChange={(e) => setEditFullName(e.target.value)}
+                        placeholder="Nama Lengkap Anda"
+                        className="w-full rounded-xl bg-white border border-[#CBD5E1] focus:border-[#1574FF] focus:outline-none px-3 py-2 text-xs sm:text-sm font-bold text-[#1E293B]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="profile-edit-avatar"
+                        className="block text-xs font-extrabold text-[#1E293B] mb-1"
+                      >
+                        URL Foto Avatar (opsional)
+                      </label>
+                      <input
+                        id="profile-edit-avatar"
+                        type="url"
+                        maxLength={500}
+                        value={editAvatarUrl}
+                        onChange={(e) => setEditAvatarUrl(e.target.value)}
+                        placeholder="https://... (kosongkan untuk avatar kucing)"
+                        className="w-full rounded-xl bg-white border border-[#CBD5E1] focus:border-[#1574FF] focus:outline-none px-3 py-2 text-xs sm:text-sm font-bold text-[#1E293B]"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={savingProfile}
+                      className="w-full min-h-[40px] px-4 py-2 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] disabled:opacity-60 text-white font-heading font-extrabold text-xs cursor-pointer"
+                    >
+                      {savingProfile ? 'Menyimpan...' : 'Simpan Perubahan Profil'}
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+
             <Link
               to="/paket"
               onClick={(e) => {
@@ -166,8 +282,8 @@ export default function ProfilePage() {
               </span>
             </Link>
 
-            {/* Tombol Cepat Dashboard Admin (Khusus ADMIN) */}
-            {isAdmin && (
+            {/* Tombol Cepat Dashboard Admin (Khusus ADMIN Terverifikasi) */}
+            {Boolean(user && isAdmin) && (
               <Link
                 to="/admin"
                 className="mt-3 w-full min-h-[48px] px-5 py-2.5 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white border-2 border-[#FFF200] font-heading font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 transition-all"

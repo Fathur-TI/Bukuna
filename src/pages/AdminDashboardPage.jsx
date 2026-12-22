@@ -38,6 +38,7 @@ import {
   fetchPendingTransactionsForAdmin,
   approveUpgradeTransaction,
   rejectUpgradeTransaction,
+  verifyAdminSessionFromSupabase,
 } from '../services/adminService';
 import { formatRupiahNominal } from '../services/paymentService';
 import { PLAN_TIERS, getPlanMetadata } from '../utils/planTier';
@@ -140,6 +141,7 @@ export default function AdminDashboardPage() {
   } = useBukuna();
 
   const [activeTab, setActiveTab] = useState('ringkasan'); // 'ringkasan' | 'pembayaran' | 'cerita' | 'moderasi' | 'pengguna'
+  const [adminCheckStatus, setAdminCheckStatus] = useState('checking'); // 'checking' | 'verified' | 'denied'
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [commentsList, setCommentsList] = useState([]);
@@ -210,11 +212,46 @@ export default function AdminDashboardPage() {
     [refreshCatalogStories]
   );
 
-  // Ambil data cukup SATU KALI saat halaman /admin pertama kali dimuat (mount)
+  // Verifikasi langsung sesi login & kolom `role` pada tabel `public.profiles` setiap kali /admin dibuka.
+  // Jangan pernah memanggil data dashboard / transaksi sebelum role === 'admin' terkonfirmasi!
   useEffect(() => {
-    if (!authLoading && user && isAdmin && !hasFetchedOnceRef.current) {
-      loadAllAdminData({ silent: false });
+    let active = true;
+
+    async function checkAndLoadAdmin() {
+      if (authLoading) return;
+
+      if (!user || !user.id || !isAdmin) {
+        if (active) {
+          setCommentsList([]);
+          setProfilesList([]);
+          setPendingTransactions([]);
+          setAdminCheckStatus('denied');
+        }
+        return;
+      }
+
+      const verifyRes = await verifyAdminSessionFromSupabase();
+      if (!active) return;
+
+      if (!verifyRes || !verifyRes.isAdmin) {
+        setCommentsList([]);
+        setProfilesList([]);
+        setPendingTransactions([]);
+        setAdminCheckStatus('denied');
+        return;
+      }
+
+      setAdminCheckStatus('verified');
+      if (!hasFetchedOnceRef.current) {
+        loadAllAdminData({ silent: false });
+      }
     }
+
+    checkAndLoadAdmin();
+
+    return () => {
+      active = false;
+    };
   }, [authLoading, user, isAdmin, loadAllAdminData]);
 
   // Hitung statistik untuk Tab 1: Ringkasan (Overview)
@@ -248,8 +285,13 @@ export default function AdminDashboardPage() {
   }, [catalogStories, profilesList, commentsList]);
 
   // 1. KEAMANAN AKSES (PROTECTED ROUTE):
-  // Tunggu pemeriksaan sesi selesai; jika belum login atau bukan ADMIN, redirect otomatis ke '/'
-  if (authLoading) {
+  // Jika belum login atau role di tabel `public.profiles` bukan 'admin', segera redirect ke '/beranda'
+  // tanpa pernah merender data dashboard admin maupun daftar transaksi.
+  if (!authLoading && (!user || !isAdmin || adminCheckStatus === 'denied')) {
+    return <Navigate to="/beranda" replace />;
+  }
+
+  if (authLoading || adminCheckStatus !== 'verified') {
     return (
       <div className="bukuna-doodle-bg min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <div className="bg-white border-2 border-[#DBEAFE] rounded-[32px] p-8 shadow-2xl max-w-md w-full animate-pulse">
@@ -258,15 +300,11 @@ export default function AdminDashboardPage() {
             Memeriksa Akses Admin...
           </h1>
           <p className="sub-section text-[#475569] mt-1">
-            Mohon tunggu sebentar, sedang memverifikasi profil Anda.
+            Mohon tunggu sebentar, sedang memverifikasi sesi dan peran akun Anda.
           </p>
         </div>
       </div>
     );
-  }
-
-  if (!user || !isAdmin) {
-    return <Navigate to="/" replace />;
   }
 
   // Handler Buka Modal Tambah Cerita Baru

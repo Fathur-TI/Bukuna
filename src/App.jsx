@@ -64,6 +64,14 @@ function DemoModeBanner() {
   );
 }
 
+function ProtectedAdminRoute({ children }) {
+  const { user, isAdmin, authLoading } = useBukuna();
+  if (!authLoading && (!user || !isAdmin)) {
+    return <Navigate to="/beranda" replace />;
+  }
+  return children;
+}
+
 export default function App() {
   return (
     <BukunaProvider>
@@ -119,8 +127,15 @@ export default function App() {
         {/* 13. Pencarian Cerita */}
         <Route path="/pencarian" element={<SearchPage />} />
 
-        {/* 14. Dashboard Admin Terintegrasi (Protected Route role === 'ADMIN') */}
-        <Route path="/admin" element={<AdminDashboardPage />} />
+        {/* 14. Dashboard Admin Terintegrasi (Protected Route role === 'admin' di public.profiles) */}
+        <Route
+          path="/admin"
+          element={
+            <ProtectedAdminRoute>
+              <AdminDashboardPage />
+            </ProtectedAdminRoute>
+          }
+        />
 
         {/* 15. Paket Keanggotaan Bukuna Premium */}
         <Route path="/paket" element={<PricingPage />} />

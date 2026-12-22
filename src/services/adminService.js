@@ -35,12 +35,69 @@ export function slugifyStoryTitle(title) {
 }
 
 export function isUserAdmin(user) {
-  if (!user) return false;
+  if (!user || typeof user !== 'object') return false;
+  if (!user.isDemo && user._profileSynced === false) return false;
   return (
-    user.isAdmin === true ||
-    String(user.role || '').toUpperCase() === 'ADMIN' ||
-    String(user.peran || '').toUpperCase() === 'ADMIN'
+    String(user.role || '').trim().toLowerCase() === 'admin' ||
+    String(user.peran || '').trim().toLowerCase() === 'admin'
   );
+}
+
+/**
+ * Memverifikasi sesi aktif Supabase beserta kolom `role` di tabel `public.profiles` secara langsung.
+ * Mengembalikan `{ ok: true, isAdmin: true, userId }` HANYA jika sesi valid dan role === 'admin'.
+ */
+export async function verifyAdminSessionFromSupabase() {
+  if (isAuthInDemoMode() || !isSupabaseConfigured || !supabase) {
+    try {
+      const raw = localStorage.getItem('bukuna_demo_user_v1');
+      const demoUser = raw ? JSON.parse(raw) : null;
+      const demoIsAdmin =
+        Boolean(demoUser) &&
+        (String(demoUser.role || '').trim().toLowerCase() === 'admin' ||
+          String(demoUser.peran || '').trim().toLowerCase() === 'admin');
+      return {
+        ok: true,
+        isAdmin: demoIsAdmin,
+        userId: demoUser?.id || null,
+      };
+    } catch {
+      return { ok: false, isAdmin: false, userId: null };
+    }
+  }
+
+  try {
+    const { data: sessionData, error: sessionErr } =
+      await supabase.auth.getSession();
+    const sessionUser = sessionData?.session?.user || null;
+
+    if (sessionErr || !sessionUser || !sessionUser.id) {
+      return { ok: false, isAdmin: false, userId: null };
+    }
+
+    const { data: profileRow, error: profileErr } = await supabase
+      .from('profiles')
+      .select('id, role, peran')
+      .eq('id', sessionUser.id)
+      .maybeSingle();
+
+    if (profileErr || !profileRow) {
+      return { ok: false, isAdmin: false, userId: sessionUser.id };
+    }
+
+    const roleMatchesAdmin =
+      String(profileRow.role || '').trim().toLowerCase() === 'admin' ||
+      String(profileRow.peran || '').trim().toLowerCase() === 'admin';
+
+    return {
+      ok: true,
+      isAdmin: roleMatchesAdmin,
+      userId: sessionUser.id,
+      role: profileRow.role || profileRow.peran || '',
+    };
+  } catch {
+    return { ok: false, isAdmin: false, userId: null };
+  }
 }
 
 /**
@@ -414,6 +471,14 @@ export async function upsertCatalogStory(storyInput, isEdit = false) {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        error: 'Akses ditolak: hanya Admin yang dapat mengelola katalog cerita.',
+      };
+    }
+
     // Jika tabel di Supabase baru saja kosong dan Admin menambah cerita pertama,
     // pastikan 2 cerita bawaan juga ikut disinkronkan agar tidak hilang
     const { data: existingRows } = await supabase.from('stories').select('id').limit(5);
@@ -469,6 +534,14 @@ export async function deleteCatalogStory(storyId) {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        error: 'Akses ditolak: hanya Admin yang dapat menghapus cerita katalog.',
+      };
+    }
+
     const { error } = await supabase.from('stories').delete().eq('id', storyId);
     if (error) {
       return {
@@ -512,6 +585,15 @@ export async function fetchAllCommentsForAdmin(storiesList = []) {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        comments: [],
+        error: 'Akses ditolak: hanya Admin yang dapat membuka moderasi komentar.',
+      };
+    }
+
     const { data, error } = await supabase
       .from('story_comments')
       .select(
@@ -632,6 +714,14 @@ export async function adminDeleteComment(commentId) {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        error: 'Akses ditolak: hanya Admin yang dapat menghapus komentar.',
+      };
+    }
+
     const { error } = await supabase
       .from('story_comments')
       .delete()
@@ -681,6 +771,15 @@ export async function fetchAllProfilesForAdmin() {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        profiles: [],
+        error: 'Akses ditolak: hanya Admin yang dapat melihat daftar pengguna.',
+      };
+    }
+
     const { data, error } = await supabase
       .from('profiles')
       .select('*');
@@ -744,6 +843,14 @@ export async function updateUserPlanTier(userId, nextPlanTier) {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        error: 'Akses ditolak: hanya Admin yang dapat mengubah paket pengguna.',
+      };
+    }
+
     const { data, error } = await supabase
       .from('profiles')
       .update({ plan_tier: normalizedTier })
@@ -817,6 +924,15 @@ export async function fetchPendingTransactionsForAdmin() {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        transactions: [],
+        error: 'Akses ditolak: hanya Admin yang dapat melihat daftar transaksi.',
+      };
+    }
+
     const { data, error } = await supabase
       .from('transactions')
       .select('*')
@@ -905,6 +1021,14 @@ export async function approveUpgradeTransaction(transaction) {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        error: 'Akses ditolak: hanya Admin yang dapat menyetujui transaksi upgrade.',
+      };
+    }
+
     // 1. Aktifkan paket (`plan_tier`) pengguna terlebih dahulu pada tabel `public.profiles`
     const profileRes = await updateUserPlanTier(transaction.user_id, targetPlan);
     if (!profileRes || !profileRes.ok) {
@@ -993,6 +1117,14 @@ export async function rejectUpgradeTransaction(transaction) {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        error: 'Akses ditolak: hanya Admin yang dapat menolak transaksi upgrade.',
+      };
+    }
+
     const matchColumn = transaction.id ? 'id' : 'order_id';
     const matchValue = transaction.id || transaction.order_id;
 

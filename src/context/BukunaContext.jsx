@@ -31,6 +31,7 @@ import {
   logoutUser,
   sendPasswordReset,
   updateUserPassword,
+  updateOwnUserProfile,
   subscribeAuthChanges,
   setDemoUserPlanTier,
 } from '../services/authService';
@@ -816,6 +817,25 @@ export function BukunaProvider({ children }) {
     [showToast]
   );
 
+  const updateProfile = useCallback(
+    async ({ full_name, nama, avatar_url } = {}) => {
+      if (!user) {
+        requireAuth('pengaturan Profil');
+        return { ok: false, error: 'Silakan masuk terlebih dahulu.' };
+      }
+      const res = await updateOwnUserProfile({
+        full_name: full_name !== undefined ? full_name : nama,
+        ...(avatar_url !== undefined ? { avatar_url } : {}),
+      });
+      if (res && res.ok && res.user) {
+        applyLatestUserState(res.user);
+        showToast('Profil kamu berhasil diperbarui!');
+      }
+      return res;
+    },
+    [user, requireAuth, applyLatestUserState, showToast]
+  );
+
   const toggleFavorite = useCallback(
     async (storyId) => {
       if (!storyId) return;
@@ -1338,6 +1358,7 @@ export function BukunaProvider({ children }) {
         logout,
         requestPasswordReset,
         confirmNewPassword,
+        updateProfile,
         favorites,
         toggleFavorite,
         isFavorite,

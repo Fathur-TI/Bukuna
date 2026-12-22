@@ -1714,7 +1714,20 @@ function readViteEnv() {
   }
 }
 
-const { url: supabaseUrl, anonKey: supabaseAnonKey } = readViteEnv();
+const { url: supabaseUrl, anonKey: rawSupabaseAnonKey } = readViteEnv();
+
+// Keamanan Frontend: tolak inisialisasi jika tanpa sengaja diisi kunci rahasia server (sb_secret_ / service_role)
+const isForbiddenSecretKey =
+  rawSupabaseAnonKey.startsWith('sb_secret_') ||
+  rawSupabaseAnonKey.toLowerCase().includes('service_role');
+
+if (isForbiddenSecretKey && typeof console !== 'undefined') {
+  console.error(
+    '[Keamanan Bukuna] Kunci rahasia server terdeteksi pada VITE_SUPABASE_ANON_KEY dan diblokir di sisi browser. Gunakan hanya anon/publishable key!'
+  );
+}
+
+const supabaseAnonKey = isForbiddenSecretKey ? '' : rawSupabaseAnonKey;
 
 const isFileProtocol =
   typeof window !== 'undefined' &&
@@ -2087,7 +2100,7 @@ return { PLAN_TIERS, FREE_CUSTOM_STORY_LIMIT, PLAN_CATALOG, normalizePlanTier, g
 
 
 // === MODULE: src/services/authService.js ===
-const { isAuthInDemoMode, translateAuthError, setDemoUserPlanTier, fetchOrEnsureProfile, getCurrentSessionUser, registerWithEmail, loginWithEmail, loginAsDemoAccount, logoutUser, sendPasswordReset, updateUserPassword, subscribeAuthChanges } = (function() {
+const { isAuthInDemoMode, translateAuthError, setDemoUserPlanTier, fetchOrEnsureProfile, getCurrentSessionUser, registerWithEmail, loginWithEmail, loginAsDemoAccount, logoutUser, sendPasswordReset, updateUserPassword, sanitizeSelfProfilePayload, updateOwnUserProfile, subscribeAuthChanges } = (function() {
 
 
 /**
@@ -2209,27 +2222,29 @@ function buildNormalizedUser(authUser, profileRow = null) {
     meta.name ||
     (authUser.email ? authUser.email.split('@')[0] : 'Sahabat Bukuna');
 
-  const rawRole =
-    (profileRow && (profileRow.role || profileRow.peran)) ||
-    meta.role ||
-    meta.peran ||
-    'guru';
+  // Keamanan: role, peran, isAdmin, dan plan_tier HANYA boleh bersumber dari baris `public.profiles`
+  // (JANGAN PERNAH membaca role / plan_tier dari authUser.user_metadata yang dapat diubah dari sisi klien).
+  const dbRole = profileRow ? String(profileRow.role || '').trim() : '';
+  const dbPeran = profileRow ? String(profileRow.peran || '').trim() : '';
 
   const isAdmin =
-    String(profileRow?.role || '').toUpperCase() === 'ADMIN' ||
-    String(profileRow?.peran || '').toUpperCase() === 'ADMIN' ||
-    String(rawRole).toUpperCase() === 'ADMIN';
+    Boolean(profileRow) &&
+    (dbRole.toLowerCase() === 'admin' || dbPeran.toLowerCase() === 'admin');
 
   const normalizedRole = isAdmin
     ? 'ADMIN'
-    : String(rawRole).toUpperCase();
+    : (dbRole || dbPeran || 'ORANG TUA').toUpperCase();
   const normalizedPeran = isAdmin
     ? 'admin'
-    : String((profileRow && profileRow.peran) || rawRole || 'guru').toLowerCase();
+    : (dbPeran || dbRole || 'guru').toLowerCase();
 
-  const planTier = normalizePlanTier(
-    (profileRow && profileRow.plan_tier) || meta.plan_tier || PLAN_TIERS.FREE
-  );
+  const planTier = profileRow
+    ? normalizePlanTier(profileRow.plan_tier || profileRow.plan || PLAN_TIERS.FREE)
+    : PLAN_TIERS.FREE;
+
+  const avatarUrl =
+    (profileRow && typeof profileRow.avatar_url === 'string' && profileRow.avatar_url.trim()) ||
+    '';
 
   const dibuat =
     (profileRow && (profileRow.dibuat || profileRow.created_at)) ||
@@ -2250,6 +2265,7 @@ function buildNormalizedUser(authUser, profileRow = null) {
     dibuat,
     created_at: dibuat,
     avatar: meta.avatar || 'orange-cat',
+    avatar_url: avatarUrl,
     isDemo: false,
     _profileSynced: Boolean(profileRow),
   };
@@ -2801,6 +2817,156 @@ async function updateUserPassword(newPassword) {
 }
 
 /**
+ * Menyaring input pembaruan profil mandiri pengguna agar HANYA menyertakan kolom non-sensitif
+ * (`full_name`, `nama_akun`, `avatar_url`) dan selalu membuang `role`, `peran`, `plan`, atau `plan_tier`.
+ */
+function sanitizeSelfProfilePayload(rawUpdates = {}) {
+  const safe = {};
+  if (!rawUpdates || typeof rawUpdates !== 'object') return safe;
+
+  const candidateName =
+    typeof rawUpdates.full_name === 'string'
+      ? rawUpdates.full_name.trim()
+      : typeof rawUpdates.nama_akun === 'string'
+      ? rawUpdates.nama_akun.trim()
+      : typeof rawUpdates.nama === 'string'
+      ? rawUpdates.nama.trim()
+      : null;
+
+  if (candidateName !== null && candidateName.length > 0) {
+    const cleanName = candidateName.slice(0, 80);
+    safe.full_name = cleanName;
+    safe.nama_akun = cleanName;
+  }
+
+  if (typeof rawUpdates.avatar_url === 'string') {
+    const cleanAvatarUrl = rawUpdates.avatar_url.trim().slice(0, 500);
+    safe.avatar_url = cleanAvatarUrl || null;
+  }
+
+  // Pastikan kolom sensitif tidak pernah ikut terkirim dalam kondisi apa pun
+  delete safe.role;
+  delete safe.peran;
+  delete safe.plan;
+  delete safe.plan_tier;
+  delete safe.id;
+  delete safe.isAdmin;
+
+  return safe;
+}
+
+/**
+ * 9. PERBARUI PROFIL MANDIRI PENGGUNA (Hanya kolom non-sensitif: `full_name` / `nama_akun` & `avatar_url`)
+ */
+async function updateOwnUserProfile(rawUpdates = {}) {
+  const safePayload = sanitizeSelfProfilePayload(rawUpdates);
+
+  if (Object.keys(safePayload).length === 0) {
+    return {
+      ok: false,
+      error: 'Mohon isi Nama Lengkap yang valid untuk memperbarui profil.',
+    };
+  }
+
+  if (
+    safePayload.full_name !== undefined &&
+    safePayload.full_name.length < 2
+  ) {
+    return {
+      ok: false,
+      error: 'Nama Lengkap minimal terdiri dari 2 karakter.',
+    };
+  }
+
+  if (isAuthInDemoMode()) {
+    const current = readLocalJson(DEMO_STORAGE_KEYS.USER, null);
+    if (!current) {
+      return { ok: false, error: 'Sesi pengguna tidak ditemukan.' };
+    }
+    const updatedDemo = {
+      ...current,
+      ...(safePayload.full_name
+        ? {
+            full_name: safePayload.full_name,
+            nama_akun: safePayload.full_name,
+            nama: safePayload.full_name,
+            name: safePayload.full_name,
+          }
+        : {}),
+      ...(safePayload.avatar_url !== undefined
+        ? { avatar_url: safePayload.avatar_url || '' }
+        : {}),
+    };
+    writeLocalJson(DEMO_STORAGE_KEYS.USER, updatedDemo);
+    return { ok: true, user: updatedDemo };
+  }
+
+  if (!supabase) {
+    return { ok: false, error: 'Koneksi layanan akun belum aktif.' };
+  }
+
+  try {
+    const { data: sessionData, error: sessionErr } =
+      await supabase.auth.getSession();
+    const sessionUser = sessionData?.session?.user || null;
+
+    if (sessionErr || !sessionUser || !sessionUser.id) {
+      return {
+        ok: false,
+        error: 'Sesi login tidak ditemukan. Silakan masuk terlebih dahulu.',
+      };
+    }
+
+    let payloadToSend = { ...safePayload };
+    let { data: updatedRow, error: updateErr } = await supabase
+      .from('profiles')
+      .update(payloadToSend)
+      .eq('id', sessionUser.id)
+      .select('*')
+      .maybeSingle();
+
+    // Fallback aman apabila tabel `profiles` belum memiliki kolom opsional `avatar_url`
+    if (
+      updateErr &&
+      'avatar_url' in payloadToSend &&
+      String(updateErr.message || '').includes('avatar_url')
+    ) {
+      const retryPayload = { ...payloadToSend };
+      delete retryPayload.avatar_url;
+      if (Object.keys(retryPayload).length > 0) {
+        const retryRes = await supabase
+          .from('profiles')
+          .update(retryPayload)
+          .eq('id', sessionUser.id)
+          .select('*')
+          .maybeSingle();
+        updatedRow = retryRes.data;
+        updateErr = retryRes.error;
+      }
+    }
+
+    if (updateErr) {
+      return {
+        ok: false,
+        error:
+          updateErr.message || 'Gagal memperbarui data profil di database.',
+      };
+    }
+
+    const normalizedUser = updatedRow
+      ? buildNormalizedUser(sessionUser, updatedRow)
+      : await fetchOrEnsureProfile(sessionUser, safePayload.full_name || '');
+
+    return { ok: true, user: normalizedUser };
+  } catch (err) {
+    return {
+      ok: false,
+      error: translateAuthError(err),
+    };
+  }
+}
+
+/**
  * 8. LANGGANAN PERUBAHAN SESI AUTH SUPABASE
  */
 function subscribeAuthChanges(callback) {
@@ -2825,7 +2991,7 @@ function subscribeAuthChanges(callback) {
   };
 }
 
-return { isAuthInDemoMode, translateAuthError, setDemoUserPlanTier, fetchOrEnsureProfile, getCurrentSessionUser, registerWithEmail, loginWithEmail, loginAsDemoAccount, logoutUser, sendPasswordReset, updateUserPassword, subscribeAuthChanges };
+return { isAuthInDemoMode, translateAuthError, setDemoUserPlanTier, fetchOrEnsureProfile, getCurrentSessionUser, registerWithEmail, loginWithEmail, loginAsDemoAccount, logoutUser, sendPasswordReset, updateUserPassword, sanitizeSelfProfilePayload, updateOwnUserProfile, subscribeAuthChanges };
 })();
 
 
@@ -6262,7 +6428,7 @@ return { printStoryHdPdf, printActivityWorksheet };
 
 
 // === MODULE: src/services/adminService.js ===
-const { slugifyStoryTitle, isUserAdmin, normalizeDbStoryToBukuna, buildDbStoryPayload, fetchCatalogStories, upsertCatalogStory, deleteCatalogStory, fetchAllCommentsForAdmin, adminDeleteComment, fetchAllProfilesForAdmin, updateUserPlanTier, fetchPendingTransactionsForAdmin, approveUpgradeTransaction, rejectUpgradeTransaction } = (function() {
+const { slugifyStoryTitle, isUserAdmin, verifyAdminSessionFromSupabase, normalizeDbStoryToBukuna, buildDbStoryPayload, fetchCatalogStories, upsertCatalogStory, deleteCatalogStory, fetchAllCommentsForAdmin, adminDeleteComment, fetchAllProfilesForAdmin, updateUserPlanTier, fetchPendingTransactionsForAdmin, approveUpgradeTransaction, rejectUpgradeTransaction } = (function() {
 
 
 
@@ -6288,12 +6454,69 @@ function slugifyStoryTitle(title) {
 }
 
 function isUserAdmin(user) {
-  if (!user) return false;
+  if (!user || typeof user !== 'object') return false;
+  if (!user.isDemo && user._profileSynced === false) return false;
   return (
-    user.isAdmin === true ||
-    String(user.role || '').toUpperCase() === 'ADMIN' ||
-    String(user.peran || '').toUpperCase() === 'ADMIN'
+    String(user.role || '').trim().toLowerCase() === 'admin' ||
+    String(user.peran || '').trim().toLowerCase() === 'admin'
   );
+}
+
+/**
+ * Memverifikasi sesi aktif Supabase beserta kolom `role` di tabel `public.profiles` secara langsung.
+ * Mengembalikan `{ ok: true, isAdmin: true, userId }` HANYA jika sesi valid dan role === 'admin'.
+ */
+async function verifyAdminSessionFromSupabase() {
+  if (isAuthInDemoMode() || !isSupabaseConfigured || !supabase) {
+    try {
+      const raw = localStorage.getItem('bukuna_demo_user_v1');
+      const demoUser = raw ? JSON.parse(raw) : null;
+      const demoIsAdmin =
+        Boolean(demoUser) &&
+        (String(demoUser.role || '').trim().toLowerCase() === 'admin' ||
+          String(demoUser.peran || '').trim().toLowerCase() === 'admin');
+      return {
+        ok: true,
+        isAdmin: demoIsAdmin,
+        userId: demoUser?.id || null,
+      };
+    } catch {
+      return { ok: false, isAdmin: false, userId: null };
+    }
+  }
+
+  try {
+    const { data: sessionData, error: sessionErr } =
+      await supabase.auth.getSession();
+    const sessionUser = sessionData?.session?.user || null;
+
+    if (sessionErr || !sessionUser || !sessionUser.id) {
+      return { ok: false, isAdmin: false, userId: null };
+    }
+
+    const { data: profileRow, error: profileErr } = await supabase
+      .from('profiles')
+      .select('id, role, peran')
+      .eq('id', sessionUser.id)
+      .maybeSingle();
+
+    if (profileErr || !profileRow) {
+      return { ok: false, isAdmin: false, userId: sessionUser.id };
+    }
+
+    const roleMatchesAdmin =
+      String(profileRow.role || '').trim().toLowerCase() === 'admin' ||
+      String(profileRow.peran || '').trim().toLowerCase() === 'admin';
+
+    return {
+      ok: true,
+      isAdmin: roleMatchesAdmin,
+      userId: sessionUser.id,
+      role: profileRow.role || profileRow.peran || '',
+    };
+  } catch {
+    return { ok: false, isAdmin: false, userId: null };
+  }
 }
 
 /**
@@ -6667,6 +6890,14 @@ async function upsertCatalogStory(storyInput, isEdit = false) {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        error: 'Akses ditolak: hanya Admin yang dapat mengelola katalog cerita.',
+      };
+    }
+
     // Jika tabel di Supabase baru saja kosong dan Admin menambah cerita pertama,
     // pastikan 2 cerita bawaan juga ikut disinkronkan agar tidak hilang
     const { data: existingRows } = await supabase.from('stories').select('id').limit(5);
@@ -6722,6 +6953,14 @@ async function deleteCatalogStory(storyId) {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        error: 'Akses ditolak: hanya Admin yang dapat menghapus cerita katalog.',
+      };
+    }
+
     const { error } = await supabase.from('stories').delete().eq('id', storyId);
     if (error) {
       return {
@@ -6765,6 +7004,15 @@ async function fetchAllCommentsForAdmin(storiesList = []) {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        comments: [],
+        error: 'Akses ditolak: hanya Admin yang dapat membuka moderasi komentar.',
+      };
+    }
+
     const { data, error } = await supabase
       .from('story_comments')
       .select(
@@ -6885,6 +7133,14 @@ async function adminDeleteComment(commentId) {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        error: 'Akses ditolak: hanya Admin yang dapat menghapus komentar.',
+      };
+    }
+
     const { error } = await supabase
       .from('story_comments')
       .delete()
@@ -6934,6 +7190,15 @@ async function fetchAllProfilesForAdmin() {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        profiles: [],
+        error: 'Akses ditolak: hanya Admin yang dapat melihat daftar pengguna.',
+      };
+    }
+
     const { data, error } = await supabase
       .from('profiles')
       .select('*');
@@ -6997,6 +7262,14 @@ async function updateUserPlanTier(userId, nextPlanTier) {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        error: 'Akses ditolak: hanya Admin yang dapat mengubah paket pengguna.',
+      };
+    }
+
     const { data, error } = await supabase
       .from('profiles')
       .update({ plan_tier: normalizedTier })
@@ -7070,6 +7343,15 @@ async function fetchPendingTransactionsForAdmin() {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        transactions: [],
+        error: 'Akses ditolak: hanya Admin yang dapat melihat daftar transaksi.',
+      };
+    }
+
     const { data, error } = await supabase
       .from('transactions')
       .select('*')
@@ -7158,6 +7440,14 @@ async function approveUpgradeTransaction(transaction) {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        error: 'Akses ditolak: hanya Admin yang dapat menyetujui transaksi upgrade.',
+      };
+    }
+
     // 1. Aktifkan paket (`plan_tier`) pengguna terlebih dahulu pada tabel `public.profiles`
     const profileRes = await updateUserPlanTier(transaction.user_id, targetPlan);
     if (!profileRes || !profileRes.ok) {
@@ -7246,6 +7536,14 @@ async function rejectUpgradeTransaction(transaction) {
   }
 
   try {
+    const adminCheck = await verifyAdminSessionFromSupabase();
+    if (!adminCheck.isAdmin) {
+      return {
+        ok: false,
+        error: 'Akses ditolak: hanya Admin yang dapat menolak transaksi upgrade.',
+      };
+    }
+
     const matchColumn = transaction.id ? 'id' : 'order_id';
     const matchValue = transaction.id || transaction.order_id;
 
@@ -7284,7 +7582,7 @@ async function rejectUpgradeTransaction(transaction) {
   }
 }
 
-return { slugifyStoryTitle, isUserAdmin, normalizeDbStoryToBukuna, buildDbStoryPayload, fetchCatalogStories, upsertCatalogStory, deleteCatalogStory, fetchAllCommentsForAdmin, adminDeleteComment, fetchAllProfilesForAdmin, updateUserPlanTier, fetchPendingTransactionsForAdmin, approveUpgradeTransaction, rejectUpgradeTransaction };
+return { slugifyStoryTitle, isUserAdmin, verifyAdminSessionFromSupabase, normalizeDbStoryToBukuna, buildDbStoryPayload, fetchCatalogStories, upsertCatalogStory, deleteCatalogStory, fetchAllCommentsForAdmin, adminDeleteComment, fetchAllProfilesForAdmin, updateUserPlanTier, fetchPendingTransactionsForAdmin, approveUpgradeTransaction, rejectUpgradeTransaction };
 })();
 
 
@@ -8805,6 +9103,25 @@ function BukunaProvider({ children }) {
     [showToast]
   );
 
+  const updateProfile = useCallback(
+    async ({ full_name, nama, avatar_url } = {}) => {
+      if (!user) {
+        requireAuth('pengaturan Profil');
+        return { ok: false, error: 'Silakan masuk terlebih dahulu.' };
+      }
+      const res = await updateOwnUserProfile({
+        full_name: full_name !== undefined ? full_name : nama,
+        ...(avatar_url !== undefined ? { avatar_url } : {}),
+      });
+      if (res && res.ok && res.user) {
+        applyLatestUserState(res.user);
+        showToast('Profil kamu berhasil diperbarui!');
+      }
+      return res;
+    },
+    [user, requireAuth, applyLatestUserState, showToast]
+  );
+
   const toggleFavorite = useCallback(
     async (storyId) => {
       if (!storyId) return;
@@ -9326,6 +9643,7 @@ function BukunaProvider({ children }) {
         logout,
         requestPasswordReset,
         confirmNewPassword,
+        updateProfile,
         favorites,
         toggleFavorite,
         isFavorite,
@@ -10294,7 +10612,7 @@ function Header({ showSearch = true, showMenu = true }) {
   return (
     React.createElement("header", {className: "sticky top-0 z-30 w-full bg-[#1574FF] border-b-2 border-white/25 shadow-md"}, React.createElement("div", {className: "max-w-[1280px] mx-auto px-3 sm:px-6 h-16 sm:h-18 lg:h-20 flex items-center justify-between gap-2 lg:gap-3"}, React.createElement(Link, {to: "/beranda", className: "inline-flex items-center shrink-0 py-1 rounded-xl focus:outline-none", "aria-label": "Kembali ke Beranda Bukuna"}, React.createElement(Logo, {size: "navbar"})), React.createElement("nav", {"aria-label": "Navigasi Utama Desktop", className: "hidden lg:flex items-center lg:gap-1.5 xl:gap-2.5 flex-nowrap whitespace-nowrap"}, React.createElement(Link, {to: "/beranda", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Beranda"), React.createElement(Link, {to: "/koleksi", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Koleksi Cerita"), React.createElement(Link, {to: "/favorit", onClick: (e) =>
               handleProtectedNavClick(e, '/favorit', 'Cerita Favorit'), className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Cerita Favorit"), React.createElement(Link, {to: "/kuis", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-[#FFF200] hover:bg-white/20 transition-colors inline-flex items-center gap-1.5"}, React.createElement(Sparkles, {className: "w-4 h-4"}), React.createElement("span", null, "Main Kuis")), React.createElement(Link, {to: "/tentang", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-bold text-white hover:bg-white/20 transition-colors"}, "Tentang Kami"), React.createElement(Link, {to: "/paket", onClick: (e) =>
-              handleProtectedNavClick(e, '/paket', 'paket Bukuna Premium'), className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] shadow-sm transition-colors inline-flex items-center gap-1.5"}, React.createElement(Crown, {className: "w-4 h-4 text-[#FFF200]"}), React.createElement("span", null, "Bukuna Premium")), isAdmin && (
+              handleProtectedNavClick(e, '/paket', 'paket Bukuna Premium'), className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] shadow-sm transition-colors inline-flex items-center gap-1.5"}, React.createElement(Crown, {className: "w-4 h-4 text-[#FFF200]"}), React.createElement("span", null, "Bukuna Premium")), Boolean(user && isAdmin) && (
             React.createElement(Link, {to: "/admin", className: "sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF4817] hover:bg-[#E0390B] border-2 border-[#FFF200] shadow-md transition-all inline-flex items-center gap-1.5"}, React.createElement(ShieldCheck, {className: "w-4 h-4"}), React.createElement("span", null, "Dashboard Admin"))
           ), user ? (
             React.createElement(Link, {to: "/akun", className: "sub-top-nav px-2 xl:px-2.5 py-1 rounded-full text-xs xl:text-sm font-extrabold text-[#1E293B] bg-[#FFF200] whitespace-nowrap hover:bg-[#FEF08A] border-2 border-white shadow-sm transition-colors inline-flex items-center gap-1.5 xl:gap-2"}, React.createElement("span", {className: "truncate max-w-[96px] xl:max-w-[110px]"}, String(user.nama || '').trim().split(/\s+/)[0] || 'Akun'), React.createElement("span", {className: `px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${badgeToneClass}`}, planShortLabel))
@@ -10304,7 +10622,7 @@ function Header({ showSearch = true, showMenu = true }) {
             React.createElement(Link, {to: "/paket", className: "lg:hidden min-h-[38px] px-2.5 py-1.5 rounded-full bg-[#FF40E9] hover:bg-[#E028CC] border-2 border-[#FFF200] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1 shadow-md whitespace-nowrap"}, React.createElement(Crown, {className: "w-3.5 h-3.5 text-[#FFF200]"}), React.createElement("span", null, planShortLabel))
           ) : (
             React.createElement(Link, {to: "/masuk", className: "lg:hidden min-h-[38px] px-3 py-1.5 rounded-full bg-[#FFF200] hover:bg-[#FEF08A] border-2 border-white text-[#1E293B] font-heading font-extrabold text-xs inline-flex items-center gap-1 shadow-md whitespace-nowrap"}, React.createElement(LogIn, {className: "w-3.5 h-3.5 text-[#1574FF]"}), React.createElement("span", null, "Masuk / Daftar"))
-          ), isAdmin && (
+          ), Boolean(user && isAdmin) && (
             React.createElement(Link, {to: "/admin", className: "lg:hidden min-h-[38px] px-3 py-1.5 rounded-full bg-[#FF4817] hover:bg-[#E0390B] border-2 border-[#FFF200] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1 shadow-md"}, React.createElement(ShieldCheck, {className: "w-3.5 h-3.5"}), React.createElement("span", null, "Admin"))
           ), showSearch && (
             React.createElement("button", {type: "button", onClick: () => navigate('/pencarian'), "aria-label": "Cari cerita", className: "w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-colors cursor-pointer"}, React.createElement(Search, {className: "w-6 h-6 stroke-[2.5]"}))
@@ -10315,7 +10633,7 @@ function Header({ showSearch = true, showMenu = true }) {
                       ))), !user && (
                     React.createElement(Link, {to: "/masuk", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-extrabold bg-[#FFF200] text-[#1E293B] hover:bg-[#FEF08A] transition-colors border-b border-slate-200"}, React.createElement(LogIn, {className: "w-4 h-4 text-[#1574FF]"}), React.createElement("span", null, "Masuk / Daftar Akun"))
                   ), React.createElement(Link, {to: "/paket", onClick: (e) =>
-                      handleProtectedNavClick(e, '/paket', 'paket Bukuna Premium'), className: "flex items-center gap-3 px-4 py-3 text-sm font-extrabold bg-[#FF40E9]/10 text-[#C026D3] hover:bg-[#FF40E9] hover:text-white transition-colors border-b border-slate-100"}, React.createElement(Crown, {className: "w-4 h-4 text-[#FF40E9]"}), React.createElement("span", null, "Bukuna Premium")), isAdmin && (
+                      handleProtectedNavClick(e, '/paket', 'paket Bukuna Premium'), className: "flex items-center gap-3 px-4 py-3 text-sm font-extrabold bg-[#FF40E9]/10 text-[#C026D3] hover:bg-[#FF40E9] hover:text-white transition-colors border-b border-slate-100"}, React.createElement(Crown, {className: "w-4 h-4 text-[#FF40E9]"}), React.createElement("span", null, "Bukuna Premium")), Boolean(user && isAdmin) && (
                     React.createElement(Link, {to: "/admin", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-extrabold bg-[#FF4817] text-white hover:bg-[#E0390B] transition-colors border-b border-white/15"}, React.createElement(ShieldCheck, {className: "w-4 h-4 text-[#FFF200]"}), React.createElement("span", null, "Dashboard Admin"))
                   ), React.createElement(Link, {to: "/kuis", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-extrabold text-[#1574FF] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(Sparkles, {className: "w-4 h-4 text-[#FF4817]"}), React.createElement("span", null, "Main Kuis Interaktif")), React.createElement(Link, {to: "/tentang", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(Info, {className: "w-4 h-4 text-[#1574FF]"}), React.createElement("span", null, "Tentang Kami")), React.createElement(Link, {to: "/koleksi", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(BookOpen, {className: "w-4 h-4 text-[#00D614]"}), React.createElement("span", null, "Semua Cerita &amp; Koleksi")), React.createElement(Link, {to: "/favorit", onClick: (e) =>
                       handleProtectedNavClick(e, '/favorit', 'Cerita Favorit'), className: "flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(Heart, {className: "w-4 h-4 text-[#FF40E9]"}), React.createElement("span", null, "Cerita Favorit")), React.createElement(Link, {to: "/akun", onClick: () => setMenuOpen(false), className: "flex items-center gap-3 px-4 py-3 text-sm font-bold text-[#1E293B] hover:bg-[#E0F2FE] transition-colors"}, React.createElement(User, {className: "w-4 h-4 text-[#1574FF]"}), React.createElement("span", null, "Profil &amp; Riwayat Bacaan")), user && (
@@ -13696,10 +14014,16 @@ function ProfilePage() {
     readingHistory,
     quizResults = [],
     logout,
+    updateProfile,
+    showToast,
     requireAuth,
   } = useBukuna();
 
   const [activeSection, setActiveSection] = useState('riwayat'); // 'riwayat' | 'kuis'
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [editFullName, setEditFullName] = useState('');
+  const [editAvatarUrl, setEditAvatarUrl] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
 
   // Pastikan profil user (`plan_tier`) selalu ditarik ulang dari tabel `profiles` Supabase saat membuka halaman Profil
   useEffect(() => {
@@ -13739,11 +14063,58 @@ function ProfilePage() {
     navigate('/cerita/buat');
   };
 
+  const handleOpenEditProfile = () => {
+    if (!user) return;
+    setEditFullName(user.full_name || user.nama || user.name || '');
+    setEditAvatarUrl(user.avatar_url || '');
+    setEditingProfile((prev) => !prev);
+  };
+
+  const handleSaveProfileSubmit = async (e) => {
+    e.preventDefault();
+    if (!user || !updateProfile || savingProfile) return;
+
+    const cleanName = editFullName.trim();
+    if (cleanName.length < 2) {
+      if (showToast) showToast('Nama Lengkap minimal 2 karakter.', 'error');
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      // Hanya mengirim kolom non-sensitif (full_name & avatar_url), tanpa role atau plan_tier
+      const res = await updateProfile({
+        full_name: cleanName,
+        avatar_url: editAvatarUrl.trim(),
+      });
+      if (!res || !res.ok) {
+        if (showToast) {
+          showToast(
+            (res && res.error) || 'Gagal memperbarui profil.',
+            'error'
+          );
+        }
+        return;
+      }
+      setEditingProfile(false);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
   return (
-    React.createElement("div", {className: "bukuna-doodle-bg min-h-screen flex flex-col pb-24 lg:pb-12"}, React.createElement(Header, null), React.createElement("main", {className: "flex-1 w-full max-w-[960px] mx-auto px-4 sm:px-6 pt-2 pb-8"}, React.createElement("div", {className: "grid grid-cols-1 md:grid-cols-12 gap-6 items-start"}, React.createElement("section", {className: "md:col-span-5 bg-white border-2 border-[#DBEAFE] rounded-[32px] p-6 text-center shadow-lg flex flex-col items-center"}, React.createElement(CatAvatar, {size: "lg", className: "mt-1"}), React.createElement("h1", {className: "mt-4 font-heading font-extrabold text-2xl text-[#1574FF]"}, user ? user.nama || user.name : 'Mode Tamu Bukuna'), React.createElement("p", {className: "sub-label text-[#475569] mt-0.5"}, user ? user.email : 'Menjelajahi cerita & kuis tanpa akun'), !user && (
+    React.createElement("div", {className: "bukuna-doodle-bg min-h-screen flex flex-col pb-24 lg:pb-12"}, React.createElement(Header, null), React.createElement("main", {className: "flex-1 w-full max-w-[960px] mx-auto px-4 sm:px-6 pt-2 pb-8"}, React.createElement("div", {className: "grid grid-cols-1 md:grid-cols-12 gap-6 items-start"}, React.createElement("section", {className: "md:col-span-5 bg-white border-2 border-[#DBEAFE] rounded-[32px] p-6 text-center shadow-lg flex flex-col items-center"}, user && user.avatar_url ? (
+              React.createElement("img", {src: user.avatar_url, alt: `Avatar ${user.nama || 'Pengguna'}`, className: "mt-1 w-24 h-24 rounded-full object-cover border-4 border-[#1574FF] shadow-md bg-[#E0F2FE]"})
+            ) : (
+              React.createElement(CatAvatar, {size: "lg", className: "mt-1"})
+            ), React.createElement("h1", {className: "mt-4 font-heading font-extrabold text-2xl text-[#1574FF]"}, user ? user.nama || user.name : 'Mode Tamu Bukuna'), React.createElement("p", {className: "sub-label text-[#475569] mt-0.5"}, user ? user.email : 'Menjelajahi cerita & kuis tanpa akun'), !user && (
               React.createElement(Link, {to: "/masuk", className: "mt-3 w-full min-h-[46px] px-5 py-2.5 rounded-full bg-[#FFF200] hover:bg-[#FEF08A] text-[#1E293B] border-2 border-[#1574FF] font-heading font-extrabold text-sm shadow-md flex items-center justify-center gap-2 transition-all"}, React.createElement(LogIn, {className: "w-4 h-4 text-[#1574FF]"}), React.createElement("span", null, "Masuk / Daftar Akun"))
             ), user && (user.role || user.peran) && (
               React.createElement("div", {className: "mt-2 flex flex-wrap items-center justify-center gap-1.5"}, React.createElement("span", {className: "px-3 py-0.5 rounded-full bg-[#E0F2FE] border border-[#93C5FD] text-xs font-extrabold uppercase tracking-wider text-[#1574FF]"}, "Peran: ", isAdmin ? 'ADMIN' : user.role || user.peran), React.createElement("span", {className: "px-3 py-0.5 rounded-full bg-[#FFF200] border border-[#FDE047] text-xs font-extrabold text-[#1E293B] inline-flex items-center gap-1"}, React.createElement(Crown, {className: "w-3.5 h-3.5 text-[#FF4817]"}), React.createElement("span", null, planLabel)))
+            ), user && (
+              React.createElement("div", {className: "w-full mt-2.5"}, React.createElement("button", {type: "button", onClick: handleOpenEditProfile, className: "text-xs font-extrabold text-[#1574FF] hover:underline inline-flex items-center gap-1 cursor-pointer"}, React.createElement(Edit3, {className: "w-3.5 h-3.5"}), React.createElement("span", null, editingProfile ? 'Batal Ubah Profil' : 'Ubah Nama & Avatar Profil')), editingProfile && (
+                  React.createElement("form", {onSubmit: handleSaveProfileSubmit, className: "mt-2.5 p-3.5 rounded-2xl bg-[#F8FAFC] border-2 border-[#DBEAFE] text-left space-y-2.5"}, React.createElement("div", null, React.createElement("label", {htmlFor: "profile-edit-fullname", className: "block text-xs font-extrabold text-[#1E293B] mb-1"}, "Nama Lengkap"), React.createElement("input", {id: "profile-edit-fullname", type: "text", required: true, maxLength: 80, value: editFullName, onChange: (e) => setEditFullName(e.target.value), placeholder: "Nama Lengkap Anda", className: "w-full rounded-xl bg-white border border-[#CBD5E1] focus:border-[#1574FF] focus:outline-none px-3 py-2 text-xs sm:text-sm font-bold text-[#1E293B]"})), React.createElement("div", null, React.createElement("label", {htmlFor: "profile-edit-avatar", className: "block text-xs font-extrabold text-[#1E293B] mb-1"}, "URL Foto Avatar (opsional)"), React.createElement("input", {id: "profile-edit-avatar", type: "url", maxLength: 500, value: editAvatarUrl, onChange: (e) => setEditAvatarUrl(e.target.value), placeholder: "https://... (kosongkan untuk avatar kucing)", className: "w-full rounded-xl bg-white border border-[#CBD5E1] focus:border-[#1574FF] focus:outline-none px-3 py-2 text-xs sm:text-sm font-bold text-[#1E293B]"})), React.createElement("button", {type: "submit", disabled: savingProfile, className: "w-full min-h-[40px] px-4 py-2 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] disabled:opacity-60 text-white font-heading font-extrabold text-xs cursor-pointer"}, savingProfile ? 'Menyimpan...' : 'Simpan Perubahan Profil'))
+                ))
             ), React.createElement(Link, {to: "/paket", onClick: (e) => {
                 if (!user && requireAuth) {
                   e.preventDefault();
@@ -13751,7 +14122,7 @@ function ProfilePage() {
                 }
               }, className: "mt-3 w-full min-h-[44px] px-4 py-2 rounded-full bg-[#FF40E9] hover:bg-[#E028CC] text-white border-2 border-[#FFF200] font-heading font-extrabold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 transition-all"}, React.createElement(Crown, {className: "w-4 h-4 text-[#FFF200]"}), React.createElement("span", null, planTier === 'FREE' && !isAdmin
                   ? 'Upgrade ke Bukuna Premium'
-                  : 'Lihat Paket Keanggotaan')), isAdmin && (
+                  : 'Lihat Paket Keanggotaan')), Boolean(user && isAdmin) && (
               React.createElement(Link, {to: "/admin", className: "mt-3 w-full min-h-[48px] px-5 py-2.5 rounded-full bg-[#1574FF] hover:bg-[#0D5FD9] text-white border-2 border-[#FFF200] font-heading font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 transition-all"}, React.createElement(ShieldCheck, {className: "w-5 h-5"}), React.createElement("span", null, "Buka Dashboard Admin"))
             ), React.createElement("button", {type: "button", onClick: handleCreateNewStory, className: "mt-3 w-full min-h-[48px] px-5 py-2.5 rounded-full bg-[#FF4817] hover:bg-[#E0390E] text-white font-heading font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 transition-all cursor-pointer"}, React.createElement(Plus, {className: "w-5 h-5"}), React.createElement("span", null, "Buat Cerita Sendiri")), React.createElement("div", {className: "w-full mt-5 bg-[#F8FAFC] rounded-[26px] overflow-hidden shadow-inner border-2 border-[#DBEAFE] divide-y-2 divide-[#DBEAFE] text-[#1E293B]"}, React.createElement("button", {type: "button", onClick: () => {
                   if (!user && requireAuth && !requireAuth('Cerita Saya')) return;
@@ -15777,6 +16148,7 @@ function AdminDashboardPage() {
   } = useBukuna();
 
   const [activeTab, setActiveTab] = useState('ringkasan'); // 'ringkasan' | 'pembayaran' | 'cerita' | 'moderasi' | 'pengguna'
+  const [adminCheckStatus, setAdminCheckStatus] = useState('checking'); // 'checking' | 'verified' | 'denied'
   const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [commentsList, setCommentsList] = useState([]);
@@ -15847,11 +16219,46 @@ function AdminDashboardPage() {
     [refreshCatalogStories]
   );
 
-  // Ambil data cukup SATU KALI saat halaman /admin pertama kali dimuat (mount)
+  // Verifikasi langsung sesi login & kolom `role` pada tabel `public.profiles` setiap kali /admin dibuka.
+  // Jangan pernah memanggil data dashboard / transaksi sebelum role === 'admin' terkonfirmasi!
   useEffect(() => {
-    if (!authLoading && user && isAdmin && !hasFetchedOnceRef.current) {
-      loadAllAdminData({ silent: false });
+    let active = true;
+
+    async function checkAndLoadAdmin() {
+      if (authLoading) return;
+
+      if (!user || !user.id || !isAdmin) {
+        if (active) {
+          setCommentsList([]);
+          setProfilesList([]);
+          setPendingTransactions([]);
+          setAdminCheckStatus('denied');
+        }
+        return;
+      }
+
+      const verifyRes = await verifyAdminSessionFromSupabase();
+      if (!active) return;
+
+      if (!verifyRes || !verifyRes.isAdmin) {
+        setCommentsList([]);
+        setProfilesList([]);
+        setPendingTransactions([]);
+        setAdminCheckStatus('denied');
+        return;
+      }
+
+      setAdminCheckStatus('verified');
+      if (!hasFetchedOnceRef.current) {
+        loadAllAdminData({ silent: false });
+      }
     }
+
+    checkAndLoadAdmin();
+
+    return () => {
+      active = false;
+    };
   }, [authLoading, user, isAdmin, loadAllAdminData]);
 
   // Hitung statistik untuk Tab 1: Ringkasan (Overview)
@@ -15885,15 +16292,16 @@ function AdminDashboardPage() {
   }, [catalogStories, profilesList, commentsList]);
 
   // 1. KEAMANAN AKSES (PROTECTED ROUTE):
-  // Tunggu pemeriksaan sesi selesai; jika belum login atau bukan ADMIN, redirect otomatis ke '/'
-  if (authLoading) {
-    return (
-      React.createElement("div", {className: "bukuna-doodle-bg min-h-screen flex flex-col items-center justify-center p-6 text-center"}, React.createElement("div", {className: "bg-white border-2 border-[#DBEAFE] rounded-[32px] p-8 shadow-2xl max-w-md w-full animate-pulse"}, React.createElement(Sparkles, {className: "w-12 h-12 text-[#1574FF] mx-auto mb-3"}), React.createElement("h1", {className: "font-heading font-extrabold text-2xl text-[#1574FF]"}, "Memeriksa Akses Admin..."), React.createElement("p", {className: "sub-section text-[#475569] mt-1"}, "Mohon tunggu sebentar, sedang memverifikasi profil Anda.")))
-    );
+  // Jika belum login atau role di tabel `public.profiles` bukan 'admin', segera redirect ke '/beranda'
+  // tanpa pernah merender data dashboard admin maupun daftar transaksi.
+  if (!authLoading && (!user || !isAdmin || adminCheckStatus === 'denied')) {
+    return React.createElement(Navigate, {to: "/beranda", replace: true});
   }
 
-  if (!user || !isAdmin) {
-    return React.createElement(Navigate, {to: "/", replace: true});
+  if (authLoading || adminCheckStatus !== 'verified') {
+    return (
+      React.createElement("div", {className: "bukuna-doodle-bg min-h-screen flex flex-col items-center justify-center p-6 text-center"}, React.createElement("div", {className: "bg-white border-2 border-[#DBEAFE] rounded-[32px] p-8 shadow-2xl max-w-md w-full animate-pulse"}, React.createElement(Sparkles, {className: "w-12 h-12 text-[#1574FF] mx-auto mb-3"}), React.createElement("h1", {className: "font-heading font-extrabold text-2xl text-[#1574FF]"}, "Memeriksa Akses Admin..."), React.createElement("p", {className: "sub-section text-[#475569] mt-1"}, "Mohon tunggu sebentar, sedang memverifikasi sesi dan peran akun Anda.")))
+    );
   }
 
   // Handler Buka Modal Tambah Cerita Baru
@@ -16500,9 +16908,17 @@ function DemoModeBanner() {
   );
 }
 
+function ProtectedAdminRoute({ children }) {
+  const { user, isAdmin, authLoading } = useBukuna();
+  if (!authLoading && (!user || !isAdmin)) {
+    return React.createElement(Navigate, {to: "/beranda", replace: true});
+  }
+  return children;
+}
+
 function App() {
   return (
-    React.createElement(BukunaProvider, null, React.createElement(DemoModeBanner, null), React.createElement(ToastNotification, null), React.createElement(PricingModal, null), React.createElement(Routes, null, React.createElement(Route, {path: "/", element: React.createElement(SplashPage, null)}), React.createElement(Route, {path: "/auth", element: React.createElement(AuthChoicePage, null)}), React.createElement(Route, {path: "/masuk", element: React.createElement(LoginPage, null)}), React.createElement(Route, {path: "/daftar", element: React.createElement(RegisterPage, null)}), React.createElement(Route, {path: "/beranda", element: React.createElement(HomePage, null)}), React.createElement(Route, {path: "/koleksi", element: React.createElement(CollectionPage, null)}), React.createElement(Route, {path: "/favorit", element: React.createElement(FavoritesPage, null)}), React.createElement(Route, {path: "/akun", element: React.createElement(ProfilePage, null)}), React.createElement(Route, {path: "/cerita-saya", element: React.createElement(MyStories, null)}), React.createElement(Route, {path: "/cerita/buat", element: React.createElement(CreateStory, null)}), React.createElement(Route, {path: "/cerita/:id/edit", element: React.createElement(EditStory, null)}), React.createElement(Route, {path: "/kuis", element: React.createElement(QuizHubPage, null)}), React.createElement(Route, {path: "/kuis/:storyId", element: React.createElement(QuizPlayPage, null)}), React.createElement(Route, {path: "/cerita/:id", element: React.createElement(StoryDetailPage, null)}), React.createElement(Route, {path: "/baca/:id", element: React.createElement(ReadStoryPage, null)}), React.createElement(Route, {path: "/selesai/:id", element: React.createElement(FinishStoryPage, null)}), React.createElement(Route, {path: "/tentang", element: React.createElement(AboutPage, null)}), React.createElement(Route, {path: "/pencarian", element: React.createElement(SearchPage, null)}), React.createElement(Route, {path: "/admin", element: React.createElement(AdminDashboardPage, null)}), React.createElement(Route, {path: "/paket", element: React.createElement(PricingPage, null)}), React.createElement(Route, {path: "*", element: React.createElement(Navigate, {to: "/beranda", replace: true})})))
+    React.createElement(BukunaProvider, null, React.createElement(DemoModeBanner, null), React.createElement(ToastNotification, null), React.createElement(PricingModal, null), React.createElement(Routes, null, React.createElement(Route, {path: "/", element: React.createElement(SplashPage, null)}), React.createElement(Route, {path: "/auth", element: React.createElement(AuthChoicePage, null)}), React.createElement(Route, {path: "/masuk", element: React.createElement(LoginPage, null)}), React.createElement(Route, {path: "/daftar", element: React.createElement(RegisterPage, null)}), React.createElement(Route, {path: "/beranda", element: React.createElement(HomePage, null)}), React.createElement(Route, {path: "/koleksi", element: React.createElement(CollectionPage, null)}), React.createElement(Route, {path: "/favorit", element: React.createElement(FavoritesPage, null)}), React.createElement(Route, {path: "/akun", element: React.createElement(ProfilePage, null)}), React.createElement(Route, {path: "/cerita-saya", element: React.createElement(MyStories, null)}), React.createElement(Route, {path: "/cerita/buat", element: React.createElement(CreateStory, null)}), React.createElement(Route, {path: "/cerita/:id/edit", element: React.createElement(EditStory, null)}), React.createElement(Route, {path: "/kuis", element: React.createElement(QuizHubPage, null)}), React.createElement(Route, {path: "/kuis/:storyId", element: React.createElement(QuizPlayPage, null)}), React.createElement(Route, {path: "/cerita/:id", element: React.createElement(StoryDetailPage, null)}), React.createElement(Route, {path: "/baca/:id", element: React.createElement(ReadStoryPage, null)}), React.createElement(Route, {path: "/selesai/:id", element: React.createElement(FinishStoryPage, null)}), React.createElement(Route, {path: "/tentang", element: React.createElement(AboutPage, null)}), React.createElement(Route, {path: "/pencarian", element: React.createElement(SearchPage, null)}), React.createElement(Route, {path: "/admin", element: React.createElement(ProtectedAdminRoute, null, React.createElement(AdminDashboardPage, null))}), React.createElement(Route, {path: "/paket", element: React.createElement(PricingPage, null)}), React.createElement(Route, {path: "*", element: React.createElement(Navigate, {to: "/beranda", replace: true})})))
   );
 }
 

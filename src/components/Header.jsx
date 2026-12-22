@@ -127,7 +127,7 @@ export default function Header({ showSearch = true, showMenu = true }) {
             <Crown className="w-4 h-4 text-[#FFF200]" />
             <span>Bukuna Premium</span>
           </Link>
-          {isAdmin && (
+          {Boolean(user && isAdmin) && (
             <Link
               to="/admin"
               className="sub-top-nav px-2 xl:px-2.5 py-1.5 rounded-full text-xs xl:text-sm whitespace-nowrap font-extrabold text-white bg-[#FF4817] hover:bg-[#E0390B] border-2 border-[#FFF200] shadow-md transition-all inline-flex items-center gap-1.5"
@@ -182,7 +182,7 @@ export default function Header({ showSearch = true, showMenu = true }) {
             </Link>
           )}
 
-          {isAdmin && (
+          {Boolean(user && isAdmin) && (
             <Link
               to="/admin"
               className="lg:hidden min-h-[38px] px-3 py-1.5 rounded-full bg-[#FF4817] hover:bg-[#E0390B] border-2 border-[#FFF200] text-white font-heading font-extrabold text-xs inline-flex items-center gap-1 shadow-md"
@@ -256,7 +256,7 @@ export default function Header({ showSearch = true, showMenu = true }) {
                     <span>Bukuna Premium</span>
                   </Link>
 
-                  {isAdmin && (
+                  {Boolean(user && isAdmin) && (
                     <Link
                       to="/admin"
                       onClick={() => setMenuOpen(false)}

@@ -32,7 +32,20 @@ function readViteEnv() {
   }
 }
 
-const { url: supabaseUrl, anonKey: supabaseAnonKey } = readViteEnv();
+const { url: supabaseUrl, anonKey: rawSupabaseAnonKey } = readViteEnv();
+
+// Keamanan Frontend: tolak inisialisasi jika tanpa sengaja diisi kunci rahasia server (sb_secret_ / service_role)
+const isForbiddenSecretKey =
+  rawSupabaseAnonKey.startsWith('sb_secret_') ||
+  rawSupabaseAnonKey.toLowerCase().includes('service_role');
+
+if (isForbiddenSecretKey && typeof console !== 'undefined') {
+  console.error(
+    '[Keamanan Bukuna] Kunci rahasia server terdeteksi pada VITE_SUPABASE_ANON_KEY dan diblokir di sisi browser. Gunakan hanya anon/publishable key!'
+  );
+}
+
+const supabaseAnonKey = isForbiddenSecretKey ? '' : rawSupabaseAnonKey;
 
 const isFileProtocol =
   typeof window !== 'undefined' &&
